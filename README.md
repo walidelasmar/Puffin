@@ -1,4 +1,4 @@
-# Puffin
+# Puffin — Unit Projection
 
 A web app for projecting and monitoring flows over time: money, but also any quantity (tons of wheat, units, hours).
 
@@ -8,7 +8,9 @@ Type a description such as:
 
 > I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027.
 
-Under the text box, **Timing** and **Value** get a check mark as soon as the text says when and how much. Once both are there, a table of dates and quantities appears and updates as you type:
+As you type, the words that say **when** are wrapped in turquoise capsules (`#00E6DE`) and the words that say **how much** in blue capsules (`#1791FF`). Click a capsule to replace its value; if the new value can't be understood 2 seconds after you stop typing in it, the capsule turns pink (`#FF7F97`).
+
+Under the text box, **Timing**, **Value** and **Division** (not used yet, `#FF8F6C`) get a check mark in their colour when the text contains them. Once timing and value are both there, a table of dates and quantities appears and updates as you type:
 
 | Date | Quantity |
 |---|---|
@@ -20,8 +22,8 @@ It works the same for other quantities: "We deliver 40 tons of wheat at the end 
 
 ## How it works
 
-1. **Instant check marks** (`src/indicators.js`). A local detector looks for dates, frequencies and quantities on every keystroke (English, French, Spanish). It is only a first guess.
-2. **Interpret** (`src/interpret.js`). After a 0.6 s pause in typing, Claude reads the text, says whether it contains a timing and a value, and fills in a structured *definition*. Its verdict replaces the instant guess. Earlier requests are cancelled when you keep typing, and results are cached per text.
+1. **Instant capsules** (`src/indicators.js`, `src/capsules.js`). A local detector finds the timing and value words, with their positions, on every keystroke (English, French, Spanish). It is only a first guess. `capsules.js` keeps track of capsules you clicked and edited as the text around them changes.
+2. **Interpret** (`src/interpret.js`). After a 0.6 s pause in typing, Claude reads the text, returns the exact timing and value words, and fills in a structured *definition*. Its capsules replace the instant guess. Earlier requests are cancelled when you keep typing, and results are cached per text.
 3. **Project** (`src/schedule.js`). Deterministic code expands each definition into dated quantities. The table shows 12 months from today (or from the stated start), extended so every announced change is visible and there are at least 3 rows. The model never computes dates or totals.
 
 A definition looks like this:
@@ -44,7 +46,8 @@ Supported so far: one-off, weekly (incl. every N weeks), monthly, quarterly and 
 ```
 src/definition.js   definition format, normalization, validation, summary, quantity formatting
 src/schedule.js     expands definitions into dated quantities, preview window, monthly summaries
-src/indicators.js   instant Timing / Value detection
+src/indicators.js   instant timing / value detection with positions
+src/capsules.js     capsule tracking for the editor (edits, pinning, HTML)
 src/interpret.js    prompt + parsing of Claude's answer (model call is injected)
 src/expression.js   safe arithmetic parser ("1 850 * 3"), kept for editing amounts later
 server.js           local server: serves the app, POST /api/interpret calls the Claude API

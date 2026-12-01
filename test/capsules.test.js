@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { findSpans, isRecognized, locateSpans } from '../src/indicators.js';
+import { diff, applyEdit, pin, compose, toHTML } from '../src/capsules.js';
+
+const show = (t) => findSpans(t).map((s) => `${s.kind[0]}:${s.text}`);
+
+test('spans: the rent sentence', () => {
+  assert.deepEqual(show("I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027."),
+    ['t:once a month', 't:15th', 'v:$2000', 'v:$500', 't:January 2027']);
+});
+
+test('spans: non-financial and other languages', () => {
+  assert.deepEqual(show('We deliver 40 tons of wheat at the end of every quarter'), ['v:40 tons of wheat', 't:end of every quarter']);
+  assert.deepEqual(show('We harvest a ton of wheat every July, starting next year'), ['v:a ton of wheat', 't:every July', 't:starting next year']);
+  assert.deepEqual(show('Je paie 1 200 € de loyer le 5 de chaque mois'), ['v:1 200 €', 't:5', 't:chaque mois']);
+  assert.deepEqual(show('Pago 500 euros cada mes a partir de marzo de 2027'), ['v:500 euros', 't:cada mes', 't:marzo de 2027']);
+  assert.deepEqual(show('Car loan: 36 payments of $415 on the 5th of each month, first one on 5 February 2027.'),
+    ['t:36 payments', 'v:$415', 't:5th', 't:each month', 't:5 February 2027']);
+});
+
+test('isRecognized checks a capsule on its own', () => {
+  assert.ok(isRecognized('every month', 'timing'));
+  assert.ok(isRecognized('March 2027', 'timing'));
+  assert.ok(isRecognized('$2,500', 'value'));
+  assert.ok(isRecognized('12 tons', 'value'));
+  assert.ok(!isRecognized('blah', 'timing'));
+  assert.ok(!isRecognized('lots', 'value'));
+  assert.ok(!isRecognized('every month', 'value'));
+});
+
+test('locateSpans places Claude spans in the text', () => {
+  const t = 'Pay $500 now and $500 next spring';
+  assert.deepEqual(locateSpans(t, [{ text: '$500', kind: 'value' }, { text: '$500', kind: 'value' }, { text: 'next spring', kind: 'timing' }, { text: 'missing', kind: 'value' }])
+    .map((s) => [s.start, s.text]), [[4, '$500'], [17, '$500'], [22, 'next spring']]);
+});
+
+test('diff finds the changed region', () => {
+  assert.deepEqual(diff('abc', 'abXc'), { start: 2, oldEnd: 2, inserted: 1 });
+  assert.deepEqual(diff('abc', 'ac'), { start: 1, oldEnd: 2, inserted: 0 });
+  assert.deepEqual(diff('aaa', 'aaaa'), { start: 3, oldEnd: 3, inserted: 1 });
+});
+
+test('editing a clicked capsule keeps it a capsule and resizes it', () => {
+  const before = 'Rent $2000 every month';
+  const cap = pin({ start: 5, end: 10, kind: 'value' });           // "$2000"
+  // the capsule is selected and replaced by "$2500 or so"
+  const after = 'Rent $2500 or so every month';
+  const { pinned, edited } = applyEdit([cap], before, after, cap.id);
+  assert.deepEqual(edited, [cap.id]);
+  assert.equal(after.slice(pinned[0].start, pinned[0].end), '$2500 or so');
+});
+
+test('typing elsewhere shifts or leaves pinned capsules', () => {
+  const cap = { ...pin({ start: 5, end: 10, kind: 'value' }), edited: true };
+  const before = 'Rent $2000 every month';
+  let r = applyEdit([cap], before, 'My Rent $2000 every month', null);
+  assert.equal(r.pinned[0].start, 8);
+  r = applyEdit([cap], before, 'Rent $2000, every month', null);     // typed right after it, not editing it
+  assert.deepEqual([r.pinned[0].start, r.pinned[0].end], [5, 10]);
+  assert.deepEqual(r.edited, []);
+  r = applyEdit([cap], before, 'Rent  every month', cap.id);          // all deleted -> capsule gone
+  assert.equal(r.pinned.length, 0);
+});
+
+test('compose and toHTML', () => {
+  const text = 'Pay $5 <now> monthly';
+  const caps = compose([{ id: 'p1', start: 4, end: 6, kind: 'value', status: 'error' }], [{ start: 4, end: 6, kind: 'value' }, { start: 13, end: 20, kind: 'timing' }]);
+  assert.equal(caps.length, 2);
+  assert.equal(toHTML(text, caps, 'p1'),
+    'Pay <span class="cap value error active" data-id="p1">$5</span> &lt;now&gt; <span class="cap timing" data-id="a13-20">monthly</span>');
+  assert.ok(toHTML('a\n', []).endsWith('<br data-end>'));
+});

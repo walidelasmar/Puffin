@@ -124,7 +124,7 @@ test('interpret: non-money quantities keep their unit', async () => {
 
 test('interpret: incomplete text gives flags and no movements', async () => {
   const r = await interpret('I pay rent on the 15th', async () => '{"hasTiming": true, "hasValue": false, "movements": []}', { today: '2026-12-01' });
-  assert.deepEqual(r, { hasTiming: true, hasValue: false, movements: [] });
+  assert.deepEqual(r, { hasTiming: true, hasValue: false, spans: null, movements: [] });
 });
 
 test('preview: 12 months from today, extended to show changes and at least 3 rows', () => {

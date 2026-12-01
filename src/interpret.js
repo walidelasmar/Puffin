@@ -1,4 +1,4 @@
-// Puffin — turns a plain-language description into flow definitions.
+// Unit Projection — turns a plain-language description into flow definitions.
 //
 // The language model only *reads* the sentence and fills in the definition
 // format. Every date and quantity is then computed by the schedule engine.
@@ -16,10 +16,11 @@ The text may be unfinished (the person is still typing). Read what is there; nev
 Today's date is ${today}.
 
 Return ONLY a JSON object, no prose, no code fences:
-{"hasTiming": boolean, "hasValue": boolean, "movements": [ <definition>, ... ]}
+{"hasTiming": boolean, "hasValue": boolean, "spans": [ {"text": string, "kind": "timing" | "value"}, ... ], "movements": [ <definition>, ... ]}
 
 "hasTiming": true if the text says when or how often (a date, a frequency, a day of month, a month, "next week", ...).
 "hasValue": true if the text states a quantity or amount (2000 dollars, 40 tons, three hundred hours, ...). Numbers that are only dates, days of the month, years or counts of periods are NOT values.
+"spans": every word or group of words in the text that expresses timing or a value, copied EXACTLY as written (same spelling and case), in reading order, not overlapping. Keep each span short and self-contained: "once a month", "on the 15th", "January 2027", "every quarter" are timing; "$2000", "40 tons of wheat", "3%" are values. Mark a span even when it is unclear what it applies to.
 
 Each <definition>:
 {
@@ -66,7 +67,7 @@ export function extractJson(answer) {
 
 /**
  * Normalize, validate and describe the model's raw output.
- * @returns {{ hasTiming: boolean, hasValue: boolean, movements: Array<{ definition, errors, summary }> }}
+ * @returns {{ hasTiming: boolean, hasValue: boolean, spans: Array<{ text, kind }>|null, movements: Array<{ definition, errors, summary }> }}
  */
 export function readInterpretation(parsed, locale) {
   const list = Array.isArray(parsed) ? parsed : parsed?.movements;
@@ -77,9 +78,13 @@ export function readInterpretation(parsed, locale) {
     return { definition, errors, summary: errors.length ? null : describeDefinition(definition, locale) };
   });
   const valid = movements.some((m) => !m.errors.length);
+  const spans = Array.isArray(parsed?.spans)
+    ? parsed.spans.filter((x) => x && typeof x.text === 'string' && ['timing', 'value'].includes(x.kind)).map((x) => ({ text: x.text, kind: x.kind }))
+    : null;   // null = the interpreter gave no spans; callers fall back to local detection
   return {
     hasTiming: typeof parsed?.hasTiming === 'boolean' ? parsed.hasTiming : valid,
     hasValue: typeof parsed?.hasValue === 'boolean' ? parsed.hasValue : valid,
+    spans,
     movements,
   };
 }
@@ -91,7 +96,7 @@ export function readInterpretation(parsed, locale) {
  * @param {{ today?: string, locale?: string }} [opts]
  */
 export async function interpret(text, ask, opts = {}) {
-  if (!text || !text.trim()) return { hasTiming: false, hasValue: false, movements: [] };
+  if (!text || !text.trim()) return { hasTiming: false, hasValue: false, spans: [], movements: [] };
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
   const { system, user } = buildPrompt(text.trim(), { today });
   const answer = await ask(system, user);

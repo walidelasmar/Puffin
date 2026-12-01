@@ -1,80 +1,192 @@
-// Puffin — instant timing / value detection.
+// Unit Projection — instant timing / value detection.
 //
-// Runs on every keystroke, with no model call, so the "Timing" and "Value"
-// check marks react immediately. The interpreter's answer, when it arrives
-// for the same text, is authoritative and replaces this guess.
+// Runs on every keystroke with no model call. It finds the words that say
+// WHEN (timing) and HOW MUCH (value), with their positions, so the editor can
+// wrap them in capsules immediately. Claude's reading, when it arrives for the
+// same text, is authoritative and replaces these guesses.
+// English, French and Spanish.
+
+const alt = (list) => list.slice().sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+const L = '(?<![\\p{L}\\p{N}])';   // left word boundary (Unicode)
+const R = '(?![\\p{L}\\p{N}])';    // right word boundary
 
 const MONTHS = [
-  // English
-  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
-  'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
-  // French
-  'janvier', 'février', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'aout', 'septembre', 'octobre', 'novembre', 'décembre', 'decembre',
-  // Spanish
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+  'january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  'jan', 'feb', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
+  'janvier', 'février', 'fevrier', 'mars', 'avril', 'juin', 'juillet', 'août', 'aout', 'septembre', 'octobre', 'novembre', 'décembre', 'decembre',
+  'enero', 'febrero', 'marzo', 'abril', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];
-
+const AMBIGUOUS_MONTHS = ['may', 'mai', 'mayo', 'mar'];   // only with a day or a year next to them
 const DAYS = [
-  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'mondays', 'tuesdays', 'wednesdays', 'thursdays', 'fridays', 'saturdays', 'sundays',
   'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche',
   'lunes', 'martes', 'miércoles', 'miercoles', 'jueves', 'viernes', 'sábado', 'sabado', 'domingo',
 ];
+const PERIODS_EN = 'days?|weeks?|fortnights?|months?|quarters?|years?|mornings?|evenings?|weekends?|semesters?';
+const PERIODS_FR = 'jours?|semaines?|mois|trimestres?|ans|années?|semestres?';
+const PERIODS_ES = 'días?|dias?|semanas?|mes|meses|trimestres?|años?|anos?|semestres?';
+const SMALL_NUM = '\\d+|other|two|three|four|five|six|twelve|deux|trois|quatre|six|douze|dos|tres|cuatro|seis|doce';
+const M = alt(MONTHS);
+const AM = alt(AMBIGUOUS_MONTHS);
+const ORD = '(?:st|nd|rd|th|er|ère|ème|eme|e|º|°)';
 
-const TIMING_WORDS = [
-  // frequency
-  'daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'annually', 'annual', 'biweekly', 'fortnightly', 'semiannually',
-  'every', 'each', 'per', 'once', 'twice', 'a day', 'a week', 'a month', 'a year', 'a quarter',
-  'quotidien', 'hebdomadaire', 'mensuel', 'mensuelle', 'mensuellement', 'trimestriel', 'trimestrielle', 'annuel', 'annuelle',
-  'chaque', 'tous les', 'toutes les', 'par mois', 'par an', 'par semaine', 'par jour', 'une fois',
-  'diario', 'semanal', 'mensual', 'trimestral', 'anual', 'cada', 'al mes', 'al año', 'a la semana', 'una vez',
-  // relative dates
-  'today', 'tomorrow', 'next week', 'next month', 'next year', 'end of', 'beginning of', 'start of',
-  "aujourd'hui", 'demain', 'prochain', 'prochaine', 'fin du mois', 'début', 'hoy', 'mañana', 'próximo', 'proximo', 'fin de mes',
+const TIMING_PATTERNS = [
+  // 2027-01-15, 15/01/2027, 01.15
+  `${L}\\d{1,4}[/.-]\\d{1,2}(?:[/.-]\\d{1,4})?${R}`,
+  // "15 January 2027", "January 15th, 2027", "January 2027", "January", "le 1er janvier"
+  `${L}(?:\\d{1,2}${ORD}?\\s+(?:of\\s+|de\\s+)?)?(?:${M})\\.?(?:\\s+\\d{1,2}${ORD}?)?(?:,?\\s+(?:de\\s+|del\\s+)?(?:19|20)\\d{2})?${R}`,
+  `${L}\\d{1,2}${ORD}?\\s+(?:of\\s+|de\\s+)?(?:${AM})(?:,?\\s+(?:de\\s+)?(?:19|20)\\d{2})?${R}`,
+  `${L}(?:${AM})\\s+(?:\\d{1,2}${ORD}?(?:,?\\s+(?:19|20)\\d{2})?|(?:de\\s+)?(?:19|20)\\d{2})${R}`,
+  // year in a date context: "in 2027", "from 2026"
+  `(?<=${L}(?:in|en|from|until|till|through|since|before|after|desde|hasta|dès|depuis|jusqu'en)\\s+)(?:19|20)\\d{2}${R}`,
+  // "the 15th", "1er", "5e"
+  `${L}\\d{1,2}${ORD}${R}`,
+  // "on the 15", "le 5", "el 5"
+  `(?<=${L}(?:on the|le|el|día|dia)\\s+)\\d{1,2}${R}(?!\\s*(?:%|€|\\$|£|euros?|dollars?|k${R}))`,
+  // weekdays
+  `${L}(?:${alt(DAYS)})${R}`,
+  // frequencies (EN)
+  `${L}(?:once|twice|\\d+\\s+times|three\\s+times)\\s+(?:a|an|per|every)\\s+(?:day|week|fortnight|month|quarter|year)${R}`,
+  `${L}(?:every|each)\\s+(?:(?:${SMALL_NUM})\\s+)?(?:${PERIODS_EN}|${alt(DAYS)}|${M})${R}`,
+  `${L}(?:on\\s+)?(?:the\\s+)?(?:last|first|final)\\s+(?:business\\s+|working\\s+)?(?:day|week|weekday|monday|friday)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?(?:month|quarter|year|${M})${R}`,
+  `${L}per\\s+(?:day|week|month|quarter|year|annum)${R}`,
+  `${L}(?:daily|weekly|bi-?weekly|fortnightly|monthly|bi-?monthly|quarterly|yearly|annually|semi-?annually|biannually)${R}`,
+  `${L}(?:next|last|this|coming)\\s+(?:${PERIODS_EN}|${M}|${alt(DAYS)})${R}`,
+  `${L}(?:today|tomorrow|tonight|yesterday)${R}`,
+  `${L}(?:end|beginning|start|middle|mid)\\s+of\\s+(?:the\\s+)?(?:each\\s+|every\\s+)?(?:month|quarter|year|week|${M})${R}`,
+  `${L}(?:for|over)\\s+(?:the\\s+next\\s+)?\\d+\\s+(?:${PERIODS_EN})${R}`,
+  `${L}\\d+\\s+(?:payments|installments|instalments|deliveries|shipments|times)${R}`,
+  `${L}(?:starting|from|until|till|through)\\s+(?:now|today|next\\s+(?:${PERIODS_EN}))${R}`,
+  // FR
+  `${L}(?:une|deux|trois)\\s+fois\\s+par\\s+(?:jour|semaine|mois|an|trimestre)${R}`,
+  `${L}(?:chaque|tous\\s+les|toutes\\s+les)\\s+(?:(?:${SMALL_NUM})\\s+)?(?:${PERIODS_FR}|${alt(DAYS)})${R}`,
+  `${L}par\\s+(?:jour|semaine|mois|an|trimestre)${R}`,
+  `${L}(?:quotidien(?:ne)?(?:ment)?|hebdomadaire(?:ment)?|mensuel(?:le)?(?:lement)?|trimestriel(?:le)?(?:lement)?|annuel(?:le)?(?:lement)?|semestriel(?:le)?)${R}`,
+  `${L}(?:fin|début|debut|milieu)\\s+(?:du|de)\\s+(?:mois|trimestre|l'année|${M})${R}`,
+  `${L}(?:aujourd'hui|demain)${R}`,
+  `${L}(?:le\\s+)?(?:mois|trimestre|semaine|année)\\s+prochain(?:e)?${R}`,
+  `${L}pendant\\s+\\d+\\s+(?:${PERIODS_FR})${R}`,
+  // ES
+  `${L}(?:una|dos|tres)\\s+veces?\\s+(?:al|por)\\s+(?:día|dia|semana|mes|año|ano|trimestre)${R}`,
+  `${L}cada\\s+(?:(?:${SMALL_NUM})\\s+)?(?:${PERIODS_ES}|${alt(DAYS)})${R}`,
+  `${L}(?:al|por)\\s+(?:día|dia|mes|año|ano|trimestre)${R}`,
+  `${L}(?:diari[oa]|diariamente|semanal(?:mente)?|quincenal(?:mente)?|mensual(?:mente)?|trimestral(?:mente)?|anual(?:mente)?|semestral(?:mente)?)${R}`,
+  `${L}(?:fin|principio|inicio|mediados)\\s+de\\s+(?:mes|año|trimestre|${M})${R}`,
+  `${L}(?:hoy|mañana)${R}`,
+  `${L}(?:el\\s+)?(?:próximo|proximo)\\s+(?:${PERIODS_ES}|${M})${R}`,
+  `${L}durante\\s+\\d+\\s+(?:${PERIODS_ES})${R}`,
+].map((p) => new RegExp(p, 'giu'));
+
+// ---- Values -----------------------------------------------------------------
+const CURRENCY_WORDS = ['dollars', 'dollar', 'bucks', 'euros', 'euro', 'pounds', 'pound', 'pesos', 'peso', 'francs', 'franc', 'dólares', 'dolares', 'dólar', 'livres', 'cents', 'centimes', 'céntimos'];
+const CODES = ['usd', 'eur', 'gbp', 'cop', 'chf', 'cad', 'aud', 'jpy', 'mxn', 'brl', 'inr'];
+const UNITS = [
+  'tons', 'ton', 'tonnes', 'tonne', 'toneladas', 'tonelada', 't', 'kg', 'kgs', 'kilos', 'kilo', 'kilograms', 'kilogrammes', 'kilogramos', 'g', 'grams', 'grammes', 'gramos',
+  'lbs', 'lb', 'oz', 'liters', 'litres', 'liter', 'litre', 'litros', 'l', 'ml', 'gallons', 'barrels', 'bbl',
+  'units', 'unit', 'unités', 'unidades', 'pieces', 'pcs', 'pièces', 'piezas', 'items', 'boxes', 'cases', 'pallets', 'bags', 'bottles', 'cups', 'meals', 'covers',
+  'hours', 'hour', 'hrs', 'h', 'heures', 'horas', 'people', 'employees', 'customers', 'clients', 'users', 'subscribers', 'students',
+  'kwh', 'mwh', 'gwh', 'kw', 'mw', 'm2', 'm²', 'm3', 'm³', 'sqm', 'sq ft', 'acres', 'hectares', 'ha',
 ];
+const SCALE = '(?:\\s?(?:k|m|bn|mn|million|millions|billion|billions|thousand|mil|millones|mille|milliers?|milliards?))?';
+const NUM = '\\d{1,3}(?:[ \\u00a0\\u202f,.]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?';
+const SYM = '[$€£¥₹]|(?:us|ca|au)\\$';
+const UNIT_TAIL = `(?:\\s?%|\\s?percent${R}|\\s?(?:${SYM})|\\s+(?:${alt([...CURRENCY_WORDS, ...CODES])})${R}|\\s+(?:${alt(UNITS)})${R}(?:\\s+(?:of|de)\\s+[\\p{L}-]+)?)?`;
+const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'fifteen', 'twenty', 'thirty', 'forty',
+  'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand', 'million', 'billion', 'dozen',
+  'deux', 'trois', 'quatre', 'cinq', 'dix', 'vingt', 'trente', 'cinquante', 'cent', 'mille', 'dos', 'tres', 'cuatro', 'cinco', 'diez', 'veinte', 'cien', 'mil'];
+const NW = alt(NUMBER_WORDS);
 
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const wordRe = (list) => new RegExp(`(^|[^\\p{L}])(${list.map(escape).join('|')})(?=$|[^\\p{L}])`, 'iu');
+const VALUE_PATTERNS = [
+  // $2,000 / € 1 200 / USD 500 / US$3k
+  `(?:${SYM}|${L}(?:${alt(CODES)})\\s)\\s?(?:${NUM})${SCALE}${R}(?:\\s+(?:${alt(CURRENCY_WORDS)})${R})?`,
+  // 2000 dollars / 1 200 € / 40 tons of wheat / 3% / 12.5k
+  `${L}(?:${NUM})${SCALE}${UNIT_TAIL}(?!\\p{N})`,
+  // two thousand dollars / a hundred tons
+  `${L}(?:a\\s+|an\\s+)?(?:${NW})(?:[\\s-]+(?:and\\s+)?(?:${NW}))*${R}(?:\\s+(?:${alt([...CURRENCY_WORDS, ...CODES, ...UNITS])})${R}(?:\\s+(?:of|de)\\s+[\\p{L}-]+)?)?`,
+  // "a ton of wheat", "a dozen eggs" (article + unit)
+  `${L}(?:a|an|one)\\s+(?:${alt(['ton', 'tonne', 'kilo', 'liter', 'litre', 'pallet', 'box', 'case', 'dozen'])})${R}(?:\\s+(?:of\\s+)?[\\p{L}-]+)?`,
+].map((p) => new RegExp(p, 'giu'));
 
-const MONTH_RE = wordRe(MONTHS.filter((m) => m !== 'may' && m !== 'mar' && m !== 'mai')); // ambiguous words handled below
-const DAY_RE = wordRe(DAYS);
-const TIMING_RE = wordRe(TIMING_WORDS);
-const ORDINAL_RE = /\b\d{1,2}(st|nd|rd|th|er|e|ème|eme|º|°)\b/i; // 15th, 1er, 2e
-const MONTH_ALT = MONTHS.map(escape).join('|');
-// A year counts only in a date context ("in 2027", "January 2027", "until 2030"), so "$2000" stays a value.
-const YEAR_RE = new RegExp(`(\\b(in|en|from|until|till|through|since|before|after|desde|hasta|dès|depuis|jusqu'en)\\s+|\\b(${MONTH_ALT})\\.?\\s+(\\d{1,2},?\\s+)?)(19|20)\\d{2}\\b`, 'i');
-const PERIOD_COUNT_RE = /\b\d+\s*(days?|weeks?|months?|years?|quarters?|jours?|semaines?|mois|ans?|années?|días?|semanas?|meses|años?)\b/i;
-const NUMERIC_DATE_RE = /\b\d{1,4}[/.-]\d{1,2}([/.-]\d{1,4})?\b/;
-// "may", "mar", "mai" count as months only next to a day number or year.
-const AMBIGUOUS_MONTH_RE = /(\b\d{1,2}(st|nd|rd|th|er)?\s+(may|mai|mar)\b)|(\b(may|mai|mar)\s+\d{1,4}\b)/i;
+function collect(text, patterns, kind) {
+  const out = [];
+  for (const re of patterns) {
+    re.lastIndex = 0;
+    for (const m of text.matchAll(re)) {
+      const s = m[0].replace(/\s+$/, '');
+      if (s) out.push({ start: m.index, end: m.index + s.length, kind });
+    }
+  }
+  return out;
+}
 
-const NUMBER_WORDS = wordRe([
-  'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'twenty', 'thirty', 'forty',
-  'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand', 'million', 'billion', 'dozen', 'half',
-  'un', 'une', 'deux', 'trois', 'quatre', 'cinq', 'dix', 'vingt', 'cent', 'cents', 'mille', 'million', 'milliard',
-  'uno', 'dos', 'tres', 'cuatro', 'cinco', 'diez', 'veinte', 'cien', 'mil', 'millón', 'millon',
-].filter((w) => !['un', 'une', 'uno', 'half'].includes(w)));
+// Keep the longest spans; drop any span that overlaps a kept one.
+function resolve(spans) {
+  const sorted = spans.slice().sort((a, b) => (b.end - b.start) - (a.end - a.start) || a.start - b.start);
+  const kept = [];
+  for (const s of sorted) if (!kept.some((k) => s.start < k.end && k.start < s.end)) kept.push(s);
+  return kept.sort((a, b) => a.start - b.start);
+}
+
+// Merge timing spans separated only by spaces ("every" + "2 weeks").
+function mergeAdjacent(spans, text) {
+  const out = [];
+  for (const s of spans) {
+    const prev = out[out.length - 1];
+    if (prev && prev.kind === s.kind && s.kind === 'timing' && /^[  ]+$/.test(text.slice(prev.end, s.start))) prev.end = s.end;
+    else out.push({ ...s });
+  }
+  return out;
+}
 
 /**
+ * Find timing and value spans.
  * @param {string} text
- * @returns {{ timing: boolean, value: boolean }}
+ * @returns {Array<{ start: number, end: number, kind: 'timing'|'value', text: string }>}
  */
-export function detectIndicators(text) {
+export function findSpans(text) {
   const t = String(text ?? '');
-  const timing =
-    TIMING_RE.test(t) || MONTH_RE.test(t) || AMBIGUOUS_MONTH_RE.test(t) || DAY_RE.test(t) ||
-    ORDINAL_RE.test(t) || YEAR_RE.test(t) || NUMERIC_DATE_RE.test(t) || PERIOD_COUNT_RE.test(t);
+  const timing = resolve(collect(t, TIMING_PATTERNS, 'timing'));
+  // Values never overlap timing ("every 2 weeks", "the 15th", "2027" stay timing).
+  const values = resolve(collect(t, VALUE_PATTERNS, 'value'))
+    .filter((v) => !timing.some((k) => v.start < k.end && k.start < v.end))
+    // a lone "one"/"a dozen"-style word with no unit is usually not a quantity ("the first one")
+    .filter((v) => !/^(?:one|un|une|uno|dozen)$/i.test(t.slice(v.start, v.end)));
+  return mergeAdjacent(resolve([...timing, ...values]), t).map((s) => ({ ...s, text: t.slice(s.start, s.end) }));
+}
 
-  // Remove everything that is a date or a timing number, then look for a quantity.
-  const rest = t
-    .replace(new RegExp(NUMERIC_DATE_RE.source, 'g'), ' ')
-    .replace(new RegExp(ORDINAL_RE.source, 'gi'), ' ')
-    .replace(new RegExp(YEAR_RE.source, 'gi'), ' ')
-    // "every 2 weeks", "for 12 months", "36 payments" style counts are timing, not value
-    .replace(/\b\d+\s*(days?|weeks?|months?|years?|quarters?|times|payments?|installments?|jours?|semaines?|mois|ans?|années?|días?|semanas?|meses|años?)\b/gi, ' ')
-    // a day number right after a month or "on the" ("July 4", "on the 15")
-    .replace(new RegExp(`(${MONTHS.map(escape).join('|')})\\s+\\d{1,2}\\b`, 'gi'), ' ')
-    .replace(/\b(on the|le|el)\s+\d{1,2}\b/gi, ' ');
-  const value = /\d/.test(rest) || NUMBER_WORDS.test(rest);
+/** Does this short text, on its own, read as the given kind? Used to check an edited capsule. */
+export function isRecognized(text, kind) {
+  const t = String(text ?? '').trim();
+  if (!t) return false;
+  return findSpans(t).some((s) => s.kind === kind);
+}
 
-  return { timing, value };
+/** @returns {{ timing: boolean, value: boolean }} */
+export function detectIndicators(text) {
+  const spans = findSpans(text);
+  return { timing: spans.some((s) => s.kind === 'timing'), value: spans.some((s) => s.kind === 'value') };
+}
+
+/**
+ * Place spans returned by the interpreter (exact substrings, in reading order) into the text.
+ * Unfound or overlapping ones are dropped.
+ */
+export function locateSpans(text, list) {
+  const out = [];
+  let from = 0;
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item || typeof item.text !== 'string' || !item.text.trim() || !['timing', 'value'].includes(item.kind)) continue;
+    const needle = item.text.trim();
+    let i = text.indexOf(needle, from);
+    if (i < 0) i = text.indexOf(needle);
+    if (i < 0) {   // case-insensitive fallback
+      i = text.toLowerCase().indexOf(needle.toLowerCase());
+      if (i < 0) continue;
+    }
+    const span = { start: i, end: i + needle.length, kind: item.kind };
+    if (out.some((s) => span.start < s.end && s.start < span.end)) continue;
+    out.push(span);
+    from = span.end;
+  }
+  return out.sort((a, b) => a.start - b.start).map((s) => ({ ...s, text: text.slice(s.start, s.end) }));
 }
