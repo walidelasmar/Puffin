@@ -1,52 +1,50 @@
 # Puffin
 
-A web app for cash flow projection and monitoring.
+A web app for projecting and monitoring flows over time: money, but also any quantity (tons of wheat, units, hours).
 
-## Describe a cash movement in your own words
+## Describe a flow in your own words
 
 Type a description such as:
 
 > I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027.
 
-Puffin turns it into a cash flow:
+Under the text box, **Timing** and **Value** get a check mark as soon as the text says when and how much. Once both are there, a table of dates and quantities appears and updates as you type:
 
-| Date | Movement | Amount |
-|---|---|---|
-| 2026-12-15 | Rent | −$2,000 |
-| 2027-01-15 | Rent | −$2,500 |
-| 2027-02-15 | Rent | −$2,500 |
-| … | | |
+| Date | Quantity |
+|---|---|
+| Tue 15 Dec 2026 | −$2,000.00 |
+| Fri 15 Jan 2027 | −$2,500.00 |
+| … | |
+
+It works the same for other quantities: "We deliver 40 tons of wheat at the end of every quarter" gives −40 t of wheat on 31 Dec, 31 Mar, 30 Jun…
 
 ## How it works
 
-The text goes through three steps.
-
-1. **Interpret** (`src/interpret.js`). Claude reads the description and fills in a structured *definition*. The model only reads; it never computes dates or totals.
-2. **Confirm.** The definition is checked (`src/definition.js`) and shown back in plain language, with anything Claude inferred under "Assumed" and real ambiguities under "To check". Nothing enters the projection until you add it.
-3. **Project** (`src/schedule.js`). Deterministic code expands each definition into dated flows and monthly totals. The same definition always gives the same numbers.
+1. **Instant check marks** (`src/indicators.js`). A local detector looks for dates, frequencies and quantities on every keystroke (English, French, Spanish). It is only a first guess.
+2. **Interpret** (`src/interpret.js`). After a 0.6 s pause in typing, Claude reads the text, says whether it contains a timing and a value, and fills in a structured *definition*. Its verdict replaces the instant guess. Earlier requests are cancelled when you keep typing, and results are cached per text.
+3. **Project** (`src/schedule.js`). Deterministic code expands each definition into dated quantities. The table shows 12 months from today (or from the stated start), extended so every announced change is visible and there are at least 3 rows. The model never computes dates or totals.
 
 A definition looks like this:
 
 ```json
 {
-  "label": "Rent", "direction": "out", "currency": "USD", "category": "Housing",
+  "label": "Rent", "direction": "out", "unit": "USD", "category": "Housing",
   "amount": 2000,
   "recurrence": { "frequency": "monthly", "interval": 1, "dayOfMonth": 15,
                   "month": null, "dayOfWeek": null,
                   "startDate": null, "endDate": null, "occurrences": null },
-  "changes": [ { "effectiveFrom": "2027-01-01", "type": "add", "value": 500 } ],
-  "assumptions": ["The increase applies from the January 15, 2027 payment."],
-  "questions": []
+  "changes": [ { "effectiveFrom": "2027-01-01", "type": "add", "value": 500 } ]
 }
 ```
 
-Supported so far: one-off, weekly (incl. every N weeks), monthly, quarterly and yearly flows; a day of month (with 31st and "last day" clamped to short months) or day of week; start and end dates; a fixed number of payments; and step changes that set, add to or raise by a percentage from a given date. A single description can contain several movements.
+Supported so far: one-off, weekly (incl. every N weeks), monthly, quarterly and yearly flows; a day of month (with 31st and "last day" clamped to short months) or day of week; start and end dates; a fixed number of payments; and step changes that set, add to or raise by a percentage from a given date. A single description can contain several flows; the table then gets an Item column. `unit` is an ISO 4217 code for money (shown as $2,000.00), otherwise free text such as "t of wheat".
 
 ## Structure
 
 ```
-src/definition.js   definition format, normalization, validation, plain-language summary
-src/schedule.js     expands definitions into dated flows and monthly summaries
+src/definition.js   definition format, normalization, validation, summary, quantity formatting
+src/schedule.js     expands definitions into dated quantities, preview window, monthly summaries
+src/indicators.js   instant Timing / Value detection
 src/interpret.js    prompt + parsing of Claude's answer (model call is injected)
 src/expression.js   safe arithmetic parser ("1 850 * 3"), kept for editing amounts later
 server.js           local server: serves the app, POST /api/interpret calls the Claude API
@@ -62,4 +60,4 @@ npm test                                   # Node 18+
 ANTHROPIC_API_KEY=sk-ant-... npm start     # then open http://localhost:3000
 ```
 
-The API key stays on the server and is never sent to the browser. Set `PUFFIN_MODEL` to change the model (default `claude-sonnet-5-5`). Cash movements are kept in the browser's local storage for now.
+The API key stays on the server and is never sent to the browser. Set `PUFFIN_MODEL` to change the model (default `claude-haiku-5-5`, chosen for speed since it runs while you type).

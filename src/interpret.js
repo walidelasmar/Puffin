@@ -1,29 +1,33 @@
-// Puffin — turns a plain-language description into cash flow definitions.
+// Puffin — turns a plain-language description into flow definitions.
 //
 // The language model only *reads* the sentence and fills in the definition
-// format. Every date and amount in the projection is then computed by the
-// schedule engine, and the user confirms the interpretation before it is saved.
+// format. Every date and quantity is then computed by the schedule engine.
 //
 // The model call is injected (`ask`), so the same code runs in the browser,
 // on the server (server.js) or in tests with a fake.
 
 import { normalizeDefinition, validateDefinition, describeDefinition } from './definition.js';
 
-export function buildPrompt(text, { today, defaultCurrency = 'EUR' } = {}) {
-  const system = `You convert a person's plain-language description of money coming in or going out into structured cash flow definitions for a cash flow projection app.
+export function buildPrompt(text, { today } = {}) {
+  const system = `You read a person's plain-language description of something that happens over time — money paid or received, goods produced or delivered, hours worked, anything countable — and convert it into structured flow definitions for a projection app.
 
-Today's date is ${today}. Default currency when none is stated or implied: ${defaultCurrency}.
+The text may be unfinished (the person is still typing). Read what is there; never complete it with invented facts.
 
-Return ONLY a JSON object, no prose, no code fences, in this shape:
-{"movements": [ <definition>, ... ]}
+Today's date is ${today}.
+
+Return ONLY a JSON object, no prose, no code fences:
+{"hasTiming": boolean, "hasValue": boolean, "movements": [ <definition>, ... ]}
+
+"hasTiming": true if the text says when or how often (a date, a frequency, a day of month, a month, "next week", ...).
+"hasValue": true if the text states a quantity or amount (2000 dollars, 40 tons, three hundred hours, ...). Numbers that are only dates, days of the month, years or counts of periods are NOT values.
 
 Each <definition>:
 {
-  "label": short name, e.g. "Rent",
-  "direction": "in" (money received) or "out" (money paid),
-  "currency": ISO 4217 code ("$" = USD unless context says otherwise, "€" = EUR, "£" = GBP),
-  "category": short category such as "Housing", "Payroll", "Sales", "Utilities", "Taxes", or null,
-  "amount": the starting amount as a positive number,
+  "label": short name, e.g. "Rent", "Wheat",
+  "direction": "in" (received, produced, gained) or "out" (paid, consumed, delivered, sold off),
+  "unit": for money, the ISO 4217 code ("$" = USD unless context says otherwise, "€" = EUR, "£" = GBP); otherwise a short unit as the person wrote it, e.g. "t of wheat", "kg", "hours", "units"; "" if no unit is given,
+  "category": short category or null,
+  "amount": the starting quantity as a positive number, or null if not stated,
   "recurrence": {
     "frequency": "once" | "weekly" | "monthly" | "quarterly" | "yearly",
     "interval": every N periods (1 by default; "every other month" = 2),
@@ -32,22 +36,19 @@ Each <definition>:
     "dayOfWeek": 1=Monday ... 7=Sunday for weekly; else null,
     "startDate": "YYYY-MM-DD" when a start is stated; null if it is already ongoing; REQUIRED for "once",
     "endDate": "YYYY-MM-DD" or null,
-    "occurrences": number of payments if limited ("for 12 months" = 12), else null
+    "occurrences": number of occurrences if limited ("for 12 months" = 12), else null
   },
-  "changes": [ {"effectiveFrom": "YYYY-MM-DD", "type": "set" | "add" | "percent", "value": number} ],
-  "assumptions": [ short sentences stating anything you inferred rather than read ],
-  "questions": [ short questions about genuine ambiguities that change the numbers ]
+  "changes": [ {"effectiveFrom": "YYYY-MM-DD", "type": "set" | "add" | "percent", "value": number} ]
 }
 
 Rules:
-- One description may contain several movements; return one definition per distinct flow.
-- "increases by $500" => type "add", value 500. "goes up 3%" => type "percent", value 3. "becomes $2,500" => type "set", value 2500. Decreases use negative values.
-- A change "in <month> <year>" takes effect on the 1st of that month, so it applies to that month's payment; say so in assumptions.
-- Resolve relative dates ("next month", "in March") against today's date; pick the next future occurrence and note it in assumptions.
+- One description may contain several flows; return one definition per distinct flow.
+- "increases by 500" => type "add", value 500. "goes up 3%" => type "percent", value 3. "becomes 2,500" => type "set", value 2500. Decreases use negative values.
+- A change "in <month> <year>" takes effect on the 1st of that month.
+- Resolve relative dates ("next month", "in March") against today's date, choosing the next future occurrence.
 - "every two weeks"/"biweekly" = weekly with interval 2. "twice a year" = monthly with interval 6.
-- Never invent amounts. If an amount is missing, still return the definition with "amount": null and ask in "questions".
-- Keep assumptions and questions short and in the language of the description.
-- If the text describes no cash movement at all, return {"movements": []}.`;
+- Only return a definition when the text gives both a timing and a quantity for it; otherwise return "movements": [].
+- Never invent quantities or dates that are not in the text.`;
   return { system, user: text };
 }
 
@@ -63,32 +64,36 @@ export function extractJson(answer) {
   throw new Error('The interpreter did not return valid JSON');
 }
 
-/** Normalize, validate and describe the model's raw output. */
+/**
+ * Normalize, validate and describe the model's raw output.
+ * @returns {{ hasTiming: boolean, hasValue: boolean, movements: Array<{ definition, errors, summary }> }}
+ */
 export function readInterpretation(parsed, locale) {
   const list = Array.isArray(parsed) ? parsed : parsed?.movements;
   if (!Array.isArray(list)) throw new Error('The interpreter returned an unexpected shape');
-  return list.map((raw) => {
+  const movements = list.map((raw) => {
     const definition = normalizeDefinition(raw);
     const errors = validateDefinition(definition);
-    return {
-      definition,
-      errors,
-      summary: errors.length ? null : describeDefinition(definition, locale),
-    };
+    return { definition, errors, summary: errors.length ? null : describeDefinition(definition, locale) };
   });
+  const valid = movements.some((m) => !m.errors.length);
+  return {
+    hasTiming: typeof parsed?.hasTiming === 'boolean' ? parsed.hasTiming : valid,
+    hasValue: typeof parsed?.hasValue === 'boolean' ? parsed.hasValue : valid,
+    movements,
+  };
 }
 
 /**
  * Interpret a description.
  * @param {string} text
  * @param {(system: string, user: string) => Promise<string>} ask  model call
- * @param {{ today?: string, defaultCurrency?: string, locale?: string }} [opts]
- * @returns {Promise<Array<{ definition, errors, summary }>>}
+ * @param {{ today?: string, locale?: string }} [opts]
  */
 export async function interpret(text, ask, opts = {}) {
-  if (!text || !text.trim()) return [];
+  if (!text || !text.trim()) return { hasTiming: false, hasValue: false, movements: [] };
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
-  const { system, user } = buildPrompt(text.trim(), { ...opts, today });
+  const { system, user } = buildPrompt(text.trim(), { today });
   const answer = await ask(system, user);
   return readInterpretation(extractJson(answer), opts.locale);
 }

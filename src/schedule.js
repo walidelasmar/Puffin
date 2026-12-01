@@ -1,5 +1,5 @@
 // Puffin — schedule engine.
-// Expands cash flow definitions into dated cash flows. Pure and deterministic:
+// Expands flow definitions into dated quantities. Pure and deterministic:
 // no model is involved here, so the same definition always gives the same flows.
 
 const toDate = (s) => new Date(`${s}T00:00:00Z`);
@@ -64,7 +64,7 @@ function* dueDates(def, anchor, hardStop) {
 
 /**
  * Generate the cash flows of one definition between `from` and `to` (inclusive, "YYYY-MM-DD").
- * Returns [{ date, label, direction, currency, category, amount, signedAmount, definitionId }].
+ * Returns [{ date, label, direction, unit, category, amount, signedAmount, definitionId }].
  */
 export function generateFlows(def, { from, to }, definitionId = null) {
   const r = def.recurrence;
@@ -81,7 +81,7 @@ export function generateFlows(def, { from, to }, definitionId = null) {
       date,
       label: def.label,
       direction: def.direction,
-      currency: def.currency,
+      unit: def.unit ?? '',
       category: def.category ?? null,
       amount,
       signedAmount: def.direction === 'in' ? amount : -amount,
@@ -99,11 +99,11 @@ export function generateAllFlows(defs, window) {
 }
 
 /**
- * Monthly totals per currency: [{ month: "2027-01", currency, in, out, net, cumulative }].
- * Every month in the window appears, even with no flows. `opening` maps currency -> balance.
+ * Monthly totals per unit: [{ month: "2027-01", unit, in, out, net, cumulative }].
+ * Every month in the window appears, even with no flows. `opening` maps unit -> balance.
  */
 export function monthlySummary(flows, { from, to }, opening = {}) {
-  const currencies = [...new Set([...flows.map((f) => f.currency), ...Object.keys(opening)])].sort();
+  const units = [...new Set([...flows.map((f) => f.unit), ...Object.keys(opening)])].sort();
   const months = [];
   const s = toDate(from);
   for (let y = s.getUTCFullYear(), m = s.getUTCMonth(); ; m++) {
@@ -112,15 +112,43 @@ export function monthlySummary(flows, { from, to }, opening = {}) {
     months.push(key);
   }
   const rows = [];
-  for (const cur of currencies) {
+  for (const cur of units) {
     let running = opening[cur] ?? 0;
     for (const month of months) {
-      const f = flows.filter((x) => x.currency === cur && x.date.startsWith(month));
+      const f = flows.filter((x) => x.unit === cur && x.date.startsWith(month));
       const inflow = round2(f.filter((x) => x.direction === 'in').reduce((a, x) => a + x.amount, 0));
       const outflow = round2(f.filter((x) => x.direction === 'out').reduce((a, x) => a + x.amount, 0));
       running = round2(running + inflow - outflow);
-      rows.push({ month, currency: cur, in: inflow, out: outflow, net: round2(inflow - outflow), cumulative: running });
+      rows.push({ month, unit: cur, in: inflow, out: outflow, net: round2(inflow - outflow), cumulative: running });
     }
   }
   return rows;
+}
+
+const addDays = (s, n) => { const d = toDate(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+const addMonths = (s, n) => {
+  const d = toDate(s);
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate()));
+  return iso(t);
+};
+
+/**
+ * Flows to show right after interpretation: from the earliest start (or today)
+ * over 12 months, extended so every dated change is visible and there are at
+ * least `minRows` rows (up to 10 years). Returns { from, to, flows }.
+ */
+export function previewFlows(defs, today, { months = 12, minRows = 3, maxRows = 120 } = {}) {
+  if (!defs.length) return { from: today, to: today, flows: [] };
+  const starts = defs.map((d) => d.recurrence.startDate ?? today);
+  const from = starts.reduce((a, b) => (a < b ? a : b));
+  let to = addDays(addMonths(from, months), -1);
+  const lastChange = defs.flatMap((d) => (d.changes ?? []).map((c) => c.effectiveFrom)).sort().pop();
+  if (lastChange && lastChange >= to) to = addMonths(lastChange, 2);
+  const limit = addMonths(from, 120);
+  let flows = generateAllFlows(defs, { from, to });
+  while (flows.length < minRows && to < limit) {
+    to = addMonths(to, 12);
+    flows = generateAllFlows(defs, { from, to });
+  }
+  return { from, to, flows: flows.slice(0, maxRows), truncated: flows.length > maxRows };
 }

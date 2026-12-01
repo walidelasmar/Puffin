@@ -9,7 +9,7 @@ const strip = (src) => src
   .replace(/^[ \t]*import\s.*?from\s+['"].*?['"];?\s*$/gm, '')
   .replace(/^export\s+(?=(async\s+)?(function|const|let|class))/gm, '');
 
-const modules = ['src/definition.js', 'src/schedule.js', 'src/interpret.js'];
+const modules = ['src/definition.js', 'src/schedule.js', 'src/interpret.js', 'src/indicators.js'];
 const lib = (await Promise.all(modules.map(async (m) => `// ---- ${m}\n${strip(await read(m))}`))).join('\n');
 
 const html = await read('index.html');

@@ -13,7 +13,7 @@ import { interpret } from './src/interpret.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT ?? 3000);
-const MODEL = process.env.PUFFIN_MODEL ?? 'claude-sonnet-5-5';
+const MODEL = process.env.PUFFIN_MODEL ?? 'claude-haiku-5-5';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 
 async function askClaude(system, user) {
@@ -25,7 +25,7 @@ async function askClaude(system, user) {
       'x-api-key': process.env.ANTHROPIC_API_KEY,
       'anthropic-version': '2023-06-01',
     },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2000, system, messages: [{ role: 'user', content: user }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 1500, system, messages: [{ role: 'user', content: user }] }),
   });
   if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
   const data = await res.json();
@@ -42,9 +42,8 @@ createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/api/interpret') {
       let body = '';
       for await (const chunk of req) { body += chunk; if (body.length > 20_000) return send(res, 413, { error: 'Too long' }); }
-      const { text, today, defaultCurrency, locale } = JSON.parse(body || '{}');
-      const result = await interpret(String(text ?? ''), askClaude, { today, defaultCurrency, locale });
-      return send(res, 200, { movements: result });
+      const { text, today, locale } = JSON.parse(body || '{}');
+      return send(res, 200, await interpret(String(text ?? ''), askClaude, { today, locale }));
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');

@@ -3,264 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Puffin — Cash flow</title>
+<title>Puffin</title>
 <style>
-  :root { --ink:#1b2230; --muted:#667085; --line:#dfe3ea; --in:#0d7a4e; --out:#b23a30; --accent:#1f4e79; --bg:#f5f6f8; --card:#fff; --soft:#eef3f9; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width: 900px; margin: 36px auto 60px; padding: 0 20px; }
-  h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.01em; }
-  h2 { font-size: 15px; margin: 32px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-  .sub { color: var(--muted); margin: 0 0 20px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
-  textarea { width:100%; min-height:92px; resize:vertical; font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:8px; }
-  textarea:focus, input:focus, select:focus { outline:2px solid var(--accent); outline-offset:-1px; }
-  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
-  .row .spacer { flex:1; }
-  label.inline { font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; }
-  select, input { font:inherit; font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
-  button { font:inherit; font-weight:600; font-size:14px; padding:8px 16px; border-radius:7px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
-  button.ghost { background:#fff; color:var(--accent); }
-  button.link { background:none; border:0; color:var(--muted); padding:4px 6px; font-weight:500; }
-  button:disabled { opacity:.55; cursor:default; }
-  .examples { font-size:13px; color:var(--muted); margin-top:10px; }
-  .examples button { font-weight:500; font-size:13px; padding:2px 8px; margin:3px 4px 0 0; border-radius:999px; background:var(--soft); border:1px solid var(--line); color:var(--ink); }
-  .status { font-size:14px; color:var(--muted); margin-top:10px; min-height: 1.5em; }
-  .status.err { color:var(--out); }
-  .card { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:10px; padding:14px 16px; margin-top:12px; }
-  .card.out { border-left-color: var(--out); } .card.in { border-left-color: var(--in); }
-  .card h3 { margin:0 0 4px; font-size:16px; display:flex; gap:8px; align-items:baseline; }
-  .tag { font-size:12px; font-weight:600; padding:1px 8px; border-radius:999px; background:var(--soft); color:var(--muted); }
-  .card .summary { margin: 2px 0 8px; }
-  .card ul { margin:6px 0 0; padding-left:18px; font-size:13px; color:var(--muted); }
-  .card ul.q { color:#8a5a00; }
-  .card ul.e { color:var(--out); }
-  .card .actions { display:flex; gap:8px; margin-top:12px; }
-  .preview { font-size:13px; color:var(--muted); margin-top:8px; font-variant-numeric: tabular-nums; }
-  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:14px; }
-  th, td { padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; }
-  th { font-size:12px; color:var(--muted); font-weight:600; background:#fafbfc; }
+  :root { color-scheme: light; --ink:#1b2230; --muted:#667085; --faint:#a3aab8; --line:#dfe3ea; --ok:#0d7a4e; --neg:#b23a30; --accent:#1f4e79; --bg:#f5f6f8; --card:#fff; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 760px; margin: 40px auto 60px; padding: 0 20px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  textarea { display:block; width:100%; min-height:110px; resize:vertical; font:inherit; font-size:17px; line-height:1.5; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); }
+  textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .indicators { display:flex; gap:22px; margin:12px 2px 0; font-size:15px; font-weight:600; }
+  .ind { display:flex; align-items:center; gap:7px; color:var(--faint); transition: color .2s; }
+  .ind .box { width:20px; height:20px; border-radius:50%; border:1.5px solid var(--line); display:grid; place-items:center; transition: background .2s, border-color .2s; }
+  .ind .box svg { width:12px; height:12px; opacity:0; transform:scale(.5); transition: opacity .2s, transform .2s; }
+  .ind.on { color:var(--ink); }
+  .ind.on .box { background:var(--ok); border-color:var(--ok); }
+  .ind.on .box svg { opacity:1; transform:scale(1); }
+  .notice { margin:10px 2px 0; font-size:14px; color:var(--muted); }
+  .notice button { font:inherit; font-size:14px; font-weight:600; margin-left:6px; padding:4px 12px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  #result { margin-top:20px; transition: opacity .2s; }
+  #result.stale { opacity:.55; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:15px; }
+  th, td { padding:9px 14px; border-bottom:1px solid var(--line); text-align:left; }
+  tr:last-child td { border-bottom:0; }
+  th { font-size:13px; color:var(--muted); font-weight:600; background:#fafbfc; }
   td.n, th.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
-  .pos { color:var(--in); } .neg { color:var(--out); }
-  .empty { color:var(--muted); font-size:14px; padding:16px; text-align:center; border:1px dashed var(--line); border-radius:10px; }
-  .movements .item { display:flex; gap:12px; align-items:flex-start; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--card); }
-  .movements .item:last-child { border-bottom:0; }
-  .movements { border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  .movements .text { flex:1; font-size:14px; }
-  .movements .src { font-size:12px; color:var(--muted); font-style:italic; }
-  details { margin-top:12px; }
-  summary { cursor:pointer; color:var(--muted); font-size:14px; }
+  td.date { white-space:nowrap; font-variant-numeric: tabular-nums; }
+  .neg { color:var(--neg); }
+  .more { font-size:13px; color:var(--muted); margin:8px 2px 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Puffin</h1>
-  <p class="sub">Describe money coming in or going out, in your own words. Puffin turns it into a cash flow you can check before adding.</p>
+  <p class="sub">Describe something that happens over time: a payment, a delivery, a production run.</p>
 
-  <div class="panel">
-    <textarea id="input" placeholder="e.g. I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027."></textarea>
-    <div class="row">
-      <label class="inline">Default currency
-        <select id="defaultCurrency"><option>EUR</option><option>USD</option><option>GBP</option><option>COP</option></select>
-      </label>
-      <span class="spacer"></span>
-      <button id="interpretBtn">Interpret</button>
-    </div>
-    <div class="examples">Try:
-      <button data-ex="I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027.">Rent with an increase</button>
-      <button data-ex="Salary of €4,800 net lands on the last day of every month. I also get a €3,000 bonus every March.">Salary + yearly bonus</button>
-      <button data-ex="We invoice the client €12,500 every quarter starting January 2027, paid on the 30th. Software subscription of €49 per month, going up 10% next July.">Client + subscription</button>
-      <button data-ex="Car loan: 36 payments of $415 on the 5th of each month, first one on 5 February 2027.">Loan with an end</button>
-    </div>
-    <div id="status" class="status" aria-live="polite"></div>
+  <textarea id="input" placeholder="e.g. I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027." spellcheck="true"></textarea>
+
+  <div class="indicators" aria-live="polite">
+    <div class="ind" id="indTiming"><span class="box"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 5 9.5 10 3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Timing</span></div>
+    <div class="ind" id="indValue"><span class="box"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 5 9.5 10 3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Value</span></div>
   </div>
+  <div id="notice" class="notice" hidden></div>
 
-  <div id="proposals"></div>
-
-  <h2>Cash movements</h2>
-  <div id="movements"></div>
-
-  <h2>Projection</h2>
-  <div class="row" style="margin:0 0 10px">
-    <label class="inline">From <input id="from" type="month"></label>
-    <label class="inline">Months
-      <select id="months"><option>6</option><option selected>12</option><option>24</option><option>36</option></select>
-    </label>
-    <label class="inline">Opening balance <input id="opening" type="number" step="any" value="0" style="width:120px"></label>
-  </div>
-  <div id="projection"></div>
-  <details id="detailsBox"><summary>All dated cash flows</summary><div id="flows" style="margin-top:10px"></div></details>
+  <div id="result"></div>
 </main>
 
 <script type="module">
-  import { describeDefinition } from './src/definition.js';
-  import { generateFlows, generateAllFlows, monthlySummary } from './src/schedule.js';
+  import { formatQuantity } from './src/definition.js';
+  import { previewFlows } from './src/schedule.js';
   import { interpret } from './src/interpret.js';
+  import { detectIndicators } from './src/indicators.js';
 
-  const LOCALE = 'en-US';
+  const LOCALE = 'en-GB';
+  const DEBOUNCE_MS = 600;
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const money = (n, cur) => new Intl.NumberFormat(LOCALE, { style: 'currency', currency: cur }).format(n);
   const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const fmtDate = (s) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+      .formatToParts(new Date(`${s}T00:00:00Z`)).map((x) => [x.type, x.value]));
+    return `${p.weekday} ${p.day} ${p.month} ${p.year}`;   // Tue 15 Dec 2026
+  };
 
-  // ---- State (kept in this browser) --------------------------------------
-  const STORE = 'puffin.movements.v1';
-  let movements = [];
-  try { movements = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { movements = []; }
-  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(movements)); } catch { /* storage unavailable */ } };
-
-  // ---- Interpreter: Claude in an artifact, or the local server -----------
-  async function runInterpreter(text, opts) {
+  // ---- Interpreter: Claude when running as an artifact, else the local server ----
+  async function ask(text, signal) {
     const sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
     if (sample) {
       return interpret(text, async (system, user) => {
-        const r = await sample([{ role: 'user', content: `${system}\n\n---\nDescription:\n${user}` }], { modelTier: 'default' });
+        const r = await sample([{ role: 'user', content: `${system}\n\n---\nText:\n${user}` }], { modelTier: 'quick', signal });
         return r.text;
-      }, opts);
+      }, { today: todayIso(), locale: LOCALE });
     }
-    const res = await fetch('./api/interpret', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, ...opts }) });
+    const res = await fetch('./api/interpret', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, today: todayIso(), locale: LOCALE }) });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Server error ${res.status}`);
-    return (await res.json()).movements;
+    return res.json();
   }
 
-  // ---- Window ------------------------------------------------------------
-  $('from').value = todayIso().slice(0, 7);
-  function windowRange() {
-    const [y, m] = ($('from').value || todayIso().slice(0, 7)).split('-').map(Number);
-    const n = Number($('months').value);
-    const end = new Date(Date.UTC(y, m - 1 + n, 0)); // last day of the last month
-    return { from: `${y}-${String(m).padStart(2, '0')}-01`, to: end.toISOString().slice(0, 10) };
-  }
+  // ---- State ----
+  const cache = new Map();     // text -> interpretation
+  let timer = null;
+  let controller = null;
 
-  // ---- Interpret ---------------------------------------------------------
-  const status = (msg, err = false) => { $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); };
+  const setInd = (id, on) => $(id).classList.toggle('on', !!on);
+  const notice = (content) => {
+    const n = $('notice');
+    if (!content) { n.hidden = true; n.replaceChildren(); return; }
+    n.replaceChildren(...(Array.isArray(content) ? content : [content]));
+    n.hidden = false;
+  };
 
-  document.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { $('input').value = b.dataset.ex; $('input').focus(); }));
-  $('input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('interpretBtn').click(); });
-
-  $('interpretBtn').addEventListener('click', async () => {
+  function onInput() {
     const text = $('input').value.trim();
-    if (!text) { status('Write a description first.', true); return; }
-    $('interpretBtn').disabled = true;
-    status('Reading your description…');
-    $('proposals').replaceChildren();
-    try {
-      const results = await runInterpreter(text, { today: todayIso(), defaultCurrency: $('defaultCurrency').value, locale: LOCALE });
-      if (!results.length) { status('No cash movement found in that description. Try mentioning an amount and when it happens.', true); return; }
-      status(results.length === 1 ? 'Here is how Puffin read it. Check it, then add it.' : `Puffin found ${results.length} movements. Check each one, then add it.`);
-      results.forEach((r) => $('proposals').appendChild(proposalCard(r, text)));
-    } catch (err) {
-      status(err.code === 'not_granted' ? 'Puffin needs permission to ask Claude. Click Interpret again and allow it.' : `Couldn't interpret that: ${err.message}`, true);
-    } finally {
-      $('interpretBtn').disabled = false;
-    }
-  });
+    clearTimeout(timer);
+    if (controller) { controller.abort(); controller = null; }
 
-  function proposalCard({ definition: d, errors, summary }, sourceText) {
-    const card = el('div', 'card ' + (d.direction === 'in' ? 'in' : 'out'));
-    const h = el('h3', null, d.label || 'Untitled');
-    if (d.category) h.appendChild(el('span', 'tag', d.category));
-    h.appendChild(el('span', 'tag', d.direction === 'in' ? 'Cash in' : 'Cash out'));
-    card.appendChild(h);
-    if (summary) card.appendChild(el('div', 'summary', summary));
+    if (!text) { setInd('indTiming', false); setInd('indValue', false); renderTable(null); notice(null); return; }
 
-    const list = (items, cls, title) => {
-      if (!items.length) return;
-      card.appendChild(el('div', 'preview', title));
-      const ul = el('ul', cls);
-      items.forEach((t) => ul.appendChild(el('li', null, t)));
-      card.appendChild(ul);
-    };
-    list(d.assumptions, '', 'Assumed:');
-    list(d.questions, 'q', 'To check:');
-    list(errors.map((e) => `${e.field} ${e.message}`), 'e', 'Can’t add this yet:');
+    // Instant guess, replaced by the interpreter's own verdict when it arrives.
+    const cached = cache.get(text);
+    const flags = cached ? { timing: cached.hasTiming, value: cached.hasValue } : detectIndicators(text);
+    setInd('indTiming', flags.timing);
+    setInd('indValue', flags.value);
 
-    if (!errors.length) {
-      const next = generateFlows(d, { from: todayIso(), to: '2100-12-31' }).slice(0, 4);
-      if (next.length) card.appendChild(el('div', 'preview', 'Next: ' + next.map((f) => `${f.date} ${money(f.amount, f.currency)}`).join(' · ')));
-    }
-
-    const actions = el('div', 'actions');
-    const add = el('button', null, 'Add to cash flow');
-    add.disabled = errors.length > 0;
-    add.addEventListener('click', () => {
-      movements.push({ id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()), source: sourceText, definition: d });
-      save(); card.remove(); render();
-      if (!$('proposals').children.length) { status('Added.'); $('input').value = ''; }
-    });
-    const discard = el('button', 'ghost', 'Discard');
-    discard.addEventListener('click', () => { card.remove(); if (!$('proposals').children.length) status(''); });
-    actions.append(add, discard);
-    card.appendChild(actions);
-    return card;
+    if (cached) { renderTable(cached); return; }
+    if (!(flags.timing && flags.value)) renderTable(null);
+    else $('result').classList.add('stale');
+    // Claude always gets the final word, since the instant guess can miss things ("a ton of wheat").
+    if (text.length >= 6) timer = setTimeout(() => run(text), DEBOUNCE_MS);
   }
 
-  // ---- Render saved movements and the projection ---------------------------
-  function render() {
-    const box = $('movements');
-    box.replaceChildren();
-    if (!movements.length) { box.appendChild(el('div', 'empty', 'Nothing yet. Describe a payment or income above.')); }
-    else {
-      const wrap = el('div', 'movements');
-      for (const m of movements) {
-        const item = el('div', 'item');
-        const text = el('div', 'text');
-        const title = el('strong', m.definition.direction === 'in' ? 'pos' : 'neg', m.definition.label);
-        text.append(title, document.createTextNode(' — ' + describeDefinition(m.definition, LOCALE)));
-        if (m.source) text.appendChild(el('div', 'src', '“' + m.source + '”'));
-        const del = el('button', 'link', 'Remove');
-        del.addEventListener('click', () => { movements = movements.filter((x) => x.id !== m.id); save(); render(); });
-        item.append(text, del);
-        wrap.appendChild(item);
+  async function run(text) {
+    controller = new AbortController();
+    const mine = controller;
+    try {
+      const result = await ask(text, mine.signal);
+      cache.set(text, result);
+      if (mine !== controller || $('input').value.trim() !== text) return; // user kept typing
+      notice(null);
+      setInd('indTiming', result.hasTiming);
+      setInd('indValue', result.hasValue);
+      renderTable(result);
+    } catch (err) {
+      if (mine !== controller || err.name === 'AbortError') return;
+      $('result').classList.remove('stale');
+      if (err.code === 'not_granted') {
+        const b = el('button', null, 'Allow');
+        b.addEventListener('click', () => { notice(null); run($('input').value.trim()); });
+        notice([document.createTextNode('Puffin uses Claude to read your text.'), b]);
+      } else if (err.code === 'rate_limited') {
+        notice('Too many requests. Pause for a moment, then keep typing.');
+      } else {
+        notice(`Couldn’t read that just now (${err.message}).`);
       }
-      box.appendChild(wrap);
+    } finally {
+      if (mine === controller) controller = null;
     }
+  }
 
-    const range = windowRange();
-    const defs = movements.map((m) => ({ ...m.definition, id: m.id }));
-    const flows = generateAllFlows(defs, range);
-    const opening = Number($('opening').value) || 0;
-    const currencies = [...new Set(defs.map((d) => d.currency))];
-    const rows = monthlySummary(flows, range, opening && currencies.length === 1 ? { [currencies[0]]: opening } : {});
+  function renderTable(result) {
+    const box = $('result');
+    box.classList.remove('stale');
+    const valid = result && result.hasTiming && result.hasValue ? result.movements.filter((m) => !m.errors.length) : [];
+    if (!valid.length) { box.replaceChildren(); return; }
 
-    const proj = $('projection');
-    proj.replaceChildren();
-    if (!flows.length) { proj.appendChild(el('div', 'empty', movements.length ? 'No cash flows fall in this period.' : 'Your monthly projection will appear here.')); $('flows').replaceChildren(); return; }
+    const defs = valid.map((m, i) => ({ ...m.definition, id: i }));
+    const { flows, truncated } = previewFlows(defs, todayIso());
+    if (!flows.length) { box.replaceChildren(); return; }
 
+    const multi = new Set(defs.map((d) => d.label)).size > 1;
     const t = el('table');
-    const multi = currencies.length > 1;
-    t.innerHTML = `<thead><tr><th>Month</th>${multi ? '<th>Currency</th>' : ''}<th class="n">In</th><th class="n">Out</th><th class="n">Net</th><th class="n">Balance</th></tr></thead>`;
-    const tb = el('tbody');
-    for (const r of rows) {
-      const tr = el('tr');
-      const label = new Date(`${r.month}-01T00:00:00Z`).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric', timeZone: 'UTC' });
-      tr.appendChild(el('td', null, label));
-      if (multi) tr.appendChild(el('td', null, r.currency));
-      tr.appendChild(el('td', 'n pos', r.in ? money(r.in, r.currency) : '—'));
-      tr.appendChild(el('td', 'n neg', r.out ? money(-r.out, r.currency) : '—'));
-      tr.appendChild(el('td', 'n ' + (r.net < 0 ? 'neg' : r.net > 0 ? 'pos' : ''), money(r.net, r.currency)));
-      tr.appendChild(el('td', 'n ' + (r.cumulative < 0 ? 'neg' : ''), money(r.cumulative, r.currency)));
-      tb.appendChild(tr);
-    }
-    t.appendChild(tb);
-    proj.appendChild(t);
-    if (multi && opening) proj.appendChild(el('div', 'preview', 'Opening balance is ignored when movements use more than one currency.'));
-
-    const ft = el('table');
-    ft.innerHTML = '<thead><tr><th>Date</th><th>Movement</th><th>Category</th><th class="n">Amount</th></tr></thead>';
-    const fb = el('tbody');
+    const head = el('tr');
+    head.append(el('th', null, 'Date'));
+    if (multi) head.append(el('th', null, 'Item'));
+    head.append(el('th', 'n', 'Quantity'));
+    const thead = el('thead'); thead.append(head);
+    const tbody = el('tbody');
     for (const f of flows) {
       const tr = el('tr');
-      tr.append(el('td', null, f.date), el('td', null, f.label), el('td', null, f.category ?? '—'),
-        el('td', 'n ' + (f.signedAmount < 0 ? 'neg' : 'pos'), money(f.signedAmount, f.currency)));
-      fb.appendChild(tr);
+      tr.append(el('td', 'date', fmtDate(f.date)));
+      if (multi) tr.append(el('td', null, f.label));
+      tr.append(el('td', 'n' + (f.signedAmount < 0 ? ' neg' : ''), formatQuantity(f.signedAmount, f.unit, 'en-US')));
+      tbody.append(tr);
     }
-    ft.appendChild(fb);
-    $('flows').replaceChildren(ft);
+    t.append(thead, tbody);
+    const parts = [t];
+    if (truncated) parts.push(el('div', 'more', `Showing the first ${flows.length} dates.`));
+    box.replaceChildren(...parts);
   }
 
-  ['from', 'months', 'opening'].forEach((id) => $(id).addEventListener('input', render));
-  render();
+  $('input').addEventListener('input', onInput);
 </script>
 </body>
 </html>

@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeDefinition, validateDefinition, describeDefinition } from '../src/definition.js';
-import { generateFlows, generateAllFlows, monthlySummary, amountOn } from '../src/schedule.js';
+import { normalizeDefinition, validateDefinition, describeDefinition, formatQuantity } from '../src/definition.js';
+import { generateFlows, generateAllFlows, monthlySummary, amountOn, previewFlows } from '../src/schedule.js';
+import { detectIndicators } from '../src/indicators.js';
 import { interpret, extractJson } from '../src/interpret.js';
 
 const def = (over = {}) => normalizeDefinition({
-  label: 'Rent', direction: 'out', currency: 'USD', amount: 2000,
+  label: 'Rent', direction: 'out', unit: 'USD', amount: 2000,
   recurrence: { frequency: 'monthly', dayOfMonth: 15 },
   changes: [{ effectiveFrom: '2027-01-01', type: 'add', value: 500 }],
   ...over,
@@ -78,10 +79,10 @@ test('monthly summary with an opening balance and an empty month', () => {
 });
 
 test('validation catches bad definitions', () => {
-  const bad = normalizeDefinition({ label: '', direction: 'sideways', currency: 'dollars', amount: null,
+  const bad = normalizeDefinition({ label: '', direction: 'sideways', unit: 42, amount: null,
     recurrence: { frequency: 'fortnightly', dayOfMonth: 40 }, changes: [{ effectiveFrom: 'Jan 2027', type: 'add', value: '500' }] });
   const fields = validateDefinition(bad).map((e) => e.field);
-  for (const f of ['label', 'direction', 'currency', 'amount', 'recurrence.frequency', 'recurrence.dayOfMonth', 'changes[0].effectiveFrom']) {
+  for (const f of ['label', 'direction', 'unit', 'amount', 'recurrence.frequency', 'recurrence.dayOfMonth', 'changes[0].effectiveFrom']) {
     assert.ok(fields.includes(f), `missing error for ${f}`);
   }
   // "500" as a string is coerced, so no error on the value.
@@ -89,21 +90,76 @@ test('validation catches bad definitions', () => {
 });
 
 test('interpret: model output is extracted, normalized and checked', async () => {
-  const fakeAnswer = '```json\n' + JSON.stringify({ movements: [{
-    label: 'Rent', direction: 'out', currency: 'usd', category: 'Housing', amount: 2000,
+  const fakeAnswer = '```json\n' + JSON.stringify({ hasTiming: true, hasValue: true, movements: [{
+    label: 'Rent', direction: 'out', unit: 'USD', category: 'Housing', amount: 2000,
     recurrence: { frequency: 'Monthly', interval: 1, dayOfMonth: 15, month: null, dayOfWeek: null, startDate: null, endDate: null, occurrences: null },
     changes: [{ effectiveFrom: '2027-01-01', type: 'add', value: 500 }],
-    assumptions: ['The increase applies from the January 15 payment.'], questions: [],
   }] }) + '\n```';
   let seen;
   const result = await interpret('I pay rent once a month, on the 15th. It is $2000 and due to increase by $500 in January 2027',
     async (system, user) => { seen = { system, user }; return fakeAnswer; }, { today: '2026-11-30', locale: 'en-US' });
   assert.match(seen.system, /Today's date is 2026-11-30/);
-  assert.equal(result.length, 1);
-  assert.deepEqual(result[0].errors, []);
-  assert.equal(result[0].definition.currency, 'USD');
-  assert.equal(result[0].definition.recurrence.frequency, 'monthly');
-  assert.ok(result[0].summary.startsWith('Pay $2,000.00 every month on the 15th.'));
+  assert.equal(result.hasTiming, true);
+  assert.equal(result.hasValue, true);
+  assert.equal(result.movements.length, 1);
+  assert.deepEqual(result.movements[0].errors, []);
+  assert.equal(result.movements[0].definition.recurrence.frequency, 'monthly');
+  assert.ok(result.movements[0].summary.startsWith('Pay $2,000.00 every month on the 15th.'));
+});
+
+test('interpret: non-money quantities keep their unit', async () => {
+  const answer = JSON.stringify({ hasTiming: true, hasValue: true, movements: [{
+    label: 'Wheat', direction: 'out', unit: 't of wheat', amount: 40,
+    recurrence: { frequency: 'quarterly', dayOfMonth: -1, month: 3 }, changes: [],
+  }] });
+  const r = await interpret('We deliver 40 tons of wheat at the end of every quarter', async () => answer, { today: '2026-12-01' });
+  const flows = previewFlows(r.movements.map((m) => m.definition), '2026-12-01').flows;
+  assert.deepEqual(flows.map((f) => [f.date, f.signedAmount, f.unit]), [
+    ['2026-12-31', -40, 't of wheat'], ['2027-03-31', -40, 't of wheat'], ['2027-06-30', -40, 't of wheat'], ['2027-09-30', -40, 't of wheat'],
+  ]);
+  assert.equal(formatQuantity(-40, 't of wheat', 'en-US'), '-40 t of wheat');
+  assert.equal(formatQuantity(2500, 'USD', 'en-US'), '$2,500.00');
+  assert.equal(formatQuantity(12.5, '', 'en-US'), '12.5');
+});
+
+test('interpret: incomplete text gives flags and no movements', async () => {
+  const r = await interpret('I pay rent on the 15th', async () => '{"hasTiming": true, "hasValue": false, "movements": []}', { today: '2026-12-01' });
+  assert.deepEqual(r, { hasTiming: true, hasValue: false, movements: [] });
+});
+
+test('preview: 12 months from today, extended to show changes and at least 3 rows', () => {
+  const rent = def();
+  assert.deepEqual(previewFlows([rent], '2026-12-01').flows.map((f) => f.date).slice(0, 2), ['2026-12-15', '2027-01-15']);
+  assert.equal(previewFlows([rent], '2026-12-01').flows.length, 12);
+  const yearly = def({ recurrence: { frequency: 'yearly', month: 7, dayOfMonth: 1 }, changes: [] });
+  assert.equal(previewFlows([yearly], '2026-12-01').flows.length, 3);
+  const late = def({ changes: [{ effectiveFrom: '2028-06-01', type: 'add', value: 100 }] });
+  const last = previewFlows([late], '2026-12-01').flows.at(-1);
+  assert.ok(last.date >= '2028-06-15' && last.amount === 2100);
+});
+
+test('instant indicators', () => {
+  const cases = [
+    ['', false, false],
+    ['I pay rent', false, false],
+    ['I pay rent once a month', true, false],
+    ['I pay rent on the 15th', true, false],
+    ['I pay rent in January 2027', true, false],
+    ['every 2 weeks', true, false],
+    ['for 36 months', true, false],
+    ['It costs $2000', false, true],
+    ['40 tons of wheat', false, true],
+    ['two thousand dollars', false, true],
+    ['I pay rent once a month, on the 15th. It is $2000', true, true],
+    ['40 tons of wheat every quarter', true, true],
+    ['Je paie 1 200 € de loyer le 5 de chaque mois', true, true],
+    ['Pago 500 euros cada mes', true, true],
+    ['a payment of 2000', false, true],
+    ['it goes up by 2000 in March 2027', true, true],
+  ];
+  for (const [text, timing, value] of cases) {
+    assert.deepEqual(detectIndicators(text), { timing, value }, text);
+  }
 });
 
 test('extractJson tolerates surrounding text and rejects garbage', () => {

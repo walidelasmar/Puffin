@@ -1,17 +1,18 @@
-// Puffin — cash flow definition.
+// Puffin — flow definition.
 //
 // A definition is the structured, checkable form of a sentence such as
 // "I pay rent once a month, on the 15th. It's $2000 and it's due to increase
-// by $500 in January 2027". The sentence is translated into this format (by
-// the parser), the user confirms it, and the schedule engine expands it into
-// dated cash flows.
+// by $500 in January 2027" or "We ship 40 tons of wheat every quarter".
+// The quantity can be money or anything else (tons, units, hours…).
+// The sentence is translated into this format (by the interpreter) and the
+// schedule engine expands it into dated quantities.
 //
 // {
 //   label:      "Rent",
 //   direction:  "out",                 // "in" | "out"
-//   currency:   "USD",                 // ISO 4217
+//   unit:       "USD",                 // ISO 4217 code for money, else a short unit ("t of wheat"); "" if none
 //   category:   "Housing",             // or null
-//   amount:     2000,                  // starting amount, always positive
+//   amount:     2000,                  // starting quantity, always positive
 //   recurrence: {
 //     frequency:   "monthly",          // "once" | "weekly" | "monthly" | "quarterly" | "yearly"
 //     interval:    1,                  // every N periods (2 = every other month)
@@ -53,7 +54,7 @@ export function normalizeDefinition(raw = {}) {
   return {
     label: typeof raw.label === 'string' ? raw.label.trim() : raw.label,
     direction: typeof raw.direction === 'string' ? raw.direction.toLowerCase() : raw.direction,
-    currency: typeof raw.currency === 'string' ? raw.currency.toUpperCase() : raw.currency,
+    unit: typeof (raw.unit ?? raw.currency) === 'string' ? (raw.unit ?? raw.currency).trim() : (raw.unit ?? ''),
     category: typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : null,
     amount: num(raw.amount),
     recurrence: {
@@ -86,7 +87,7 @@ export function validateDefinition(d) {
 
   if (!d.label) add('label', 'is required');
   if (!['in', 'out'].includes(d.direction)) add('direction', 'must be "in" or "out"');
-  if (typeof d.currency !== 'string' || !/^[A-Z]{3}$/.test(d.currency)) add('currency', 'must be a 3-letter code');
+  if (typeof d.unit !== 'string' || d.unit.length > 40) add('unit', 'must be a short text');
   if (typeof d.amount !== 'number' || !Number.isFinite(d.amount) || d.amount <= 0) add('amount', 'must be a positive number');
 
   if (!FREQUENCIES.includes(r.frequency)) add('recurrence.frequency', `must be one of ${FREQUENCIES.join(', ')}`);
@@ -110,7 +111,7 @@ export function validateDefinition(d) {
 
 /** Plain-language summary of a definition, for the confirmation step. */
 export function describeDefinition(d, locale) {
-  const money = (n) => new Intl.NumberFormat(locale, { style: 'currency', currency: d.currency }).format(n);
+  const money = (n) => formatQuantity(n, d.unit, locale);
   const date = (s) => new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const r = d.recurrence;
   const ord = (n) => {
@@ -143,4 +144,15 @@ export function describeDefinition(d, locale) {
     s += ` From ${date(c.effectiveFrom)}, it ${verb}.`;
   }
   return s;
+}
+
+const isCurrency = (unit) => /^[A-Z]{3}$/.test(unit) && (() => {
+  try { new Intl.NumberFormat('en', { style: 'currency', currency: unit }); return true; } catch { return false; }
+})();
+
+/** Format a quantity with its unit: "$2,000.00" for USD, "40 t of wheat" otherwise. */
+export function formatQuantity(n, unit = '', locale) {
+  if (unit && isCurrency(unit)) return new Intl.NumberFormat(locale, { style: 'currency', currency: unit }).format(n);
+  const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(n);
+  return unit ? `${num} ${unit}` : num;
 }
