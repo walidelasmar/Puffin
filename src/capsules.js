@@ -6,6 +6,13 @@
 //  - pinned capsules are ones the user clicked to edit. They keep their
 //    identity and kind while their text changes, and are checked 2 s after
 //    the user stops typing in them.
+//  - in a value capsule only the number is edited; the currency or unit
+//    around it ("$", " tons of wheat") stays.
+//  - any other edit that reaches into a capsule (Backspace right after it,
+//    Delete right before it, typing in its unit) dissolves it into plain
+//    text; detection then redraws a capsule if the text still reads as one.
+
+import { splitValue } from './indicators.js';
 
 let nextId = 1;
 
@@ -24,8 +31,9 @@ export function diff(before, after) {
 
 /**
  * Move pinned capsules to follow an edit. The active capsule (the one being
- * edited) absorbs edits at its edges; other capsules absorb only edits inside them.
- * Returns the new list (capsules left empty are dropped) and the ids that were edited.
+ * edited) absorbs edits at the edges of its number; any other capsule an edit
+ * reaches into is dissolved (dropped, so detection takes over again).
+ * Returns the new list and the ids that were edited.
  */
 export function applyEdit(pinned, before, after, activeId = null) {
   const { start, oldEnd, inserted } = diff(before, after);
@@ -34,13 +42,13 @@ export function applyEdit(pinned, before, after, activeId = null) {
   const out = [];
   for (const c of pinned) {
     const active = c.id === activeId;
-    const touches = active ? start <= c.end && oldEnd >= c.start : start < c.end && oldEnd > c.start;
+    const n = numberRange(c);
     let next;
-    if (touches) {
-      const s = Math.min(c.start, start);
-      const e = Math.max(c.end, oldEnd) + delta;
-      next = { ...c, start: s, end: e, edited: true };
+    if (active && start >= n.start && oldEnd <= n.end) {
+      next = { ...c, end: c.end + delta, edited: true };
       edited.push(c.id);
+    } else if (start < c.end && oldEnd > c.start) {
+      continue;                                                      // edited as plain text: dissolve
     } else if (c.start >= oldEnd) {
       next = { ...c, start: c.start + delta, end: c.end + delta };
     } else {
@@ -51,9 +59,25 @@ export function applyEdit(pinned, before, after, activeId = null) {
   return { pinned: out, edited };
 }
 
+/** The editable part of a capsule: the number of a value, all of a timing capsule. */
+export function numberRange(c) {
+  return { start: c.start + (c.prefix || 0), end: c.end - (c.suffix || 0) };
+}
+
+/** Is the range [a, b) inside the editable part of capsule c? */
+export function inNumber(c, a, b = a) {
+  const n = numberRange(c);
+  return a >= n.start && b <= n.end;
+}
+
 /** Pin a capsule (from an auto span) so it keeps its identity while edited. */
-export function pin(span) {
-  return { id: `p${nextId++}`, start: span.start, end: span.end, kind: span.kind, status: 'ok', edited: false };
+export function pin(span, text) {
+  const c = { id: `p${nextId++}`, start: span.start, end: span.end, kind: span.kind, status: 'ok', edited: false, prefix: 0, suffix: 0 };
+  if (span.kind === 'value' && text != null) {
+    const p = splitValue(text.slice(span.start, span.end));
+    c.prefix = p.prefix; c.suffix = p.suffix;
+  }
+  return c;
 }
 
 /**

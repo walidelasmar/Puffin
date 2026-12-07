@@ -20,7 +20,7 @@ Return ONLY a JSON object, no prose, no code fences:
 
 "hasTiming": true if the text says when or how often (a date, a frequency, a day of month, a month, "next week", ...).
 "hasValue": true if the text states a quantity or amount (2000 dollars, 40 tons, three hundred hours, ...). Numbers that are only dates, days of the month, years or counts of periods are NOT values.
-"spans": every word or group of words in the text that expresses timing or a value, copied EXACTLY as written (same spelling and case), in reading order, not overlapping. Keep each span short and self-contained: "once a month", "on the 15th", "January 2027", "every quarter" are timing; "$2000", "40 tons of wheat", "3%" are values. Mark a span even when it is unclear what it applies to.
+"spans": every word or group of words in the text that expresses timing or a value, copied EXACTLY as written (same spelling and case), in reading order, not overlapping. Keep each span short and self-contained: "once a month", "on the 15th", "January 2027", "every quarter" are timing; "$2000", "40 tons of wheat", "3%" are values. A value span always includes the currency or unit written with the number: "3 tons", not "3"; "$2000", not "2000"; "300 croissants", not "300". Mark a span even when it is unclear what it applies to.
 
 Each <definition>:
 {
@@ -44,6 +44,7 @@ Each <definition>:
 
 Rules:
 - One description may contain several flows; return one definition per distinct flow.
+- The projection uses one unit at a time, and it can be anything (a currency, tons, metres, croissants...). If a later quantity gives no unit, it uses the unit stated earlier.
 - "increases by 500" => type "add", value 500. "goes up 3%" => type "percent", value 3. "becomes 2,500" => type "set", value 2500. Decreases use negative values.
 - A change "in <month> <year>" takes effect on the 1st of that month.
 - Resolve relative dates ("next month", "in March") against today's date, choosing the next future occurrence.

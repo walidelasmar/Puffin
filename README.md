@@ -8,7 +8,10 @@ Type a description such as:
 
 > I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027.
 
-As you type, the words that say **when** are wrapped in turquoise capsules (`#00E6DE`) and the words that say **how much** in blue capsules (`#1791FF`). Click a capsule to replace its value; if the new value can't be understood 2 seconds after you stop typing in it, the capsule turns pink (`#FF7F97`).
+As you type, the words that say **when** are wrapped in turquoise capsules (`#00E6DE`) and the words that say **how much** in blue capsules (`#1791FF`). A value capsule always holds its unit too: "3 tons", "$2000", "300 croissants". The app uses one unit at a time, and it can be anything (a currency, a weight, a length, items...).
+
+- **Click a capsule** to change it. In a value capsule only the number is selected and edited; the unit stays ("3 tons" → "250 tons"). If the new value can't be understood 2 seconds after you stop typing in it, the capsule turns pink (`#FF7F97`).
+- **Backspace right after a capsule, or Delete right before it,** erases it like normal text, one character at a time. The capsule disappears, and a new one is drawn whenever the remaining words still read as a value or a timing ("3 tons" → "3 ton" → "3").
 
 Under the text box, **Timing**, **Value** and **Division** (not used yet, `#FF8F6C`) get a check mark in their colour when the text contains them. Once timing and value are both there, a table of dates and quantities appears and updates as you type:
 
@@ -22,7 +25,7 @@ It works the same for other quantities: "We deliver 40 tons of wheat at the end 
 
 ## How it works
 
-1. **Instant capsules** (`src/indicators.js`, `src/capsules.js`). A local detector finds the timing and value words, with their positions, on every keystroke (English, French, Spanish). It is only a first guess. `capsules.js` keeps track of capsules you clicked and edited as the text around them changes.
+1. **Instant capsules** (`src/indicators.js`, `src/capsules.js`). A local detector finds the timing and value words, with their positions, on every keystroke (English, French, Spanish). It is only a first guess. `capsules.js` keeps track of capsules you clicked and edited as the text around them changes, and dissolves a capsule into plain text when it is edited from outside.
 2. **Interpret** (`src/interpret.js`). After a 0.6 s pause in typing, Claude reads the text, returns the exact timing and value words, and fills in a structured *definition*. Its capsules replace the instant guess. Earlier requests are cancelled when you keep typing, and results are cached per text.
 3. **Project** (`src/schedule.js`). Deterministic code expands each definition into dated quantities. The table shows 12 months from today (or from the stated start), extended so every announced change is visible and there are at least 3 rows. The model never computes dates or totals.
 

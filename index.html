@@ -87,8 +87,8 @@
   import { formatQuantity } from './src/definition.js';
   import { previewFlows } from './src/schedule.js';
   import { interpret } from './src/interpret.js';
-  import { findSpans, isRecognized, locateSpans } from './src/indicators.js';
-  import { applyEdit, pin, compose, toHTML } from './src/capsules.js';
+  import { findSpans, isRecognized, locateSpans, widenValues } from './src/indicators.js';
+  import { applyEdit, pin, compose, toHTML, numberRange, inNumber } from './src/capsules.js';
 
   const LOCALE = 'en-GB';
   const DEBOUNCE_MS = 600;      // pause before asking Claude
@@ -140,7 +140,7 @@
   // ---------------------------------------------------------------- spans
   function autoSpans() {
     const r = results.get(text);
-    return r && r.spans ? locateSpans(text, r.spans) : findSpans(text);
+    return r && r.spans ? widenValues(text, locateSpans(text, r.spans)) : findSpans(text);
   }
   function capsuleOk(c) {
     const t = text.slice(c.start, c.end);
@@ -201,6 +201,7 @@
   editor.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); insertText('\n'); return; }
     const mod = e.metaKey || e.ctrlKey;
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !mod && !e.altKey && !composing && deleteOne(e.key === 'Backspace')) e.preventDefault();
     if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       const from = e.shiftKey ? redo : undo, to = e.shiftKey ? undo : redo;
@@ -213,7 +214,29 @@
     if (e.key === 'Escape' && activeId) leaveCapsule();
   });
 
-  // Click a capsule: select its whole text so typing replaces the value.
+  // Backspace / Delete one character on the model. Inside the number of the
+  // capsule being edited it edits the number; anywhere else it erases plain
+  // text, dissolving any capsule it reaches into (detection redraws one if the
+  // remaining words still read as timing or a value).
+  function deleteOne(back) {
+    const s = getSel();
+    if (!s || s.anchor !== s.focus) return false;      // a selection: let the input handler take it
+    const p = s.anchor;
+    if (back ? p === 0 : p >= text.length) return false;
+    let a = back ? p - 1 : p, b = back ? p : p + 1;
+    if (back && a > 0 && /[\udc00-\udfff]/.test(text[a]) && /[\ud800-\udbff]/.test(text[a - 1])) a--;
+    if (!back && /[\ud800-\udbff]/.test(text[a]) && /[\udc00-\udfff]/.test(text[b] || '')) b++;
+    const active = pinned.find((x) => x.id === activeId);
+    if (!(active && inNumber(active, a, b))) {
+      if (active && !active.edited) pinned = pinned.filter((x) => x !== active);
+      activeId = null;
+    }
+    commit(text.slice(0, a) + text.slice(b), { anchor: a, focus: a });
+    return true;
+  }
+
+  // Click a capsule: select its number (all of a timing capsule) so typing replaces it.
+  // The currency or unit around the number stays.
   editor.addEventListener('click', (e) => {
     const span = e.target.closest?.('.cap');
     if (!span || !editor.contains(span)) return;
@@ -222,9 +245,10 @@
     const c = capsules.find((x) => x.id === span.dataset.id);
     if (!c || c.id === activeId) return;            // click inside the capsule being edited: normal caret
     let p = pinned.find((x) => x.id === c.id);
-    if (!p) { p = pin(c); pinned = [...pinned, p]; }
+    if (!p) { p = pin(c, text); pinned = [...pinned, p]; }
     activeId = p.id;
-    draw({ anchor: p.start, focus: p.end });
+    const n = numberRange(p);
+    draw({ anchor: n.start, focus: n.end });
   });
 
   function leaveCapsule() {
@@ -237,7 +261,7 @@
     if (!activeId) return;
     const c = pinned.find((x) => x.id === activeId);
     const s = getSel();
-    if (!c || !s || s.focus < c.start || s.focus > c.end) leaveCapsule();
+    if (!c || !s || !inNumber(c, Math.min(s.anchor, s.focus), Math.max(s.anchor, s.focus))) leaveCapsule();
   });
 
   // ---------------------------------------------------------------- Claude

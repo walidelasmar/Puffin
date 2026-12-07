@@ -87,7 +87,7 @@ const UNITS = [
   'hours', 'hour', 'hrs', 'h', 'heures', 'horas', 'people', 'employees', 'customers', 'clients', 'users', 'subscribers', 'students',
   'kwh', 'mwh', 'gwh', 'kw', 'mw', 'm2', 'm²', 'm3', 'm³', 'sqm', 'sq ft', 'acres', 'hectares', 'ha',
 ];
-const SCALE = '(?:\\s?(?:k|m|bn|mn|million|millions|billion|billions|thousand|mil|millones|mille|milliers?|milliards?))?';
+const SCALE = '(?:\\s?(?:k|m|bn|mn|million|millions|billion|billions|thousand|mil|millones|mille|milliers?|milliards?)(?![\\p{L}\\p{N}]))?';
 const NUM = '\\d{1,3}(?:[ \\u00a0\\u202f,.]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?';
 const SYM = '[$€£¥₹]|(?:us|ca|au)\\$';
 const UNIT_TAIL = `(?:\\s?%|\\s?percent${R}|\\s?(?:${SYM})|\\s+(?:${alt([...CURRENCY_WORDS, ...CODES])})${R}|\\s+(?:${alt(UNITS)})${R}(?:\\s+(?:of|de)\\s+[\\p{L}-]+)?)?`;
@@ -96,6 +96,21 @@ const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'ei
   'deux', 'trois', 'quatre', 'cinq', 'dix', 'vingt', 'trente', 'cinquante', 'cent', 'mille', 'dos', 'tres', 'cuatro', 'cinco', 'diez', 'veinte', 'cien', 'mil'];
 const NW = alt(NUMBER_WORDS);
 
+// Words that can follow a number without being its unit.
+const NOT_UNIT = alt([
+  'and', 'or', 'of', 'to', 'the', 'a', 'an', 'in', 'on', 'at', 'by', 'for', 'from', 'per', 'every', 'each', 'then', 'plus', 'with', 'is', 'are',
+  'was', 'were', 'will', 'it', 'its', "it's", 'this', 'that', 'as', 'until', 'till', 'starting', 'after', 'before', 'more', 'less', 'than', 'times',
+  'and', 'but', 'so', 'if', 'when', 'which', 'who', 'we', 'i', 'you', 'they', 'he', 'she', 'up', 'down', 'over', 'under', 'into', 'out', 'off',
+  'et', 'ou', 'du', 'des', 'le', 'la', 'les', 'à', 'au', 'aux', 'en', 'par', 'pour', 'chaque', 'puis', 'avec', 'est', 'sont', 'qui', 'que', 'sur',
+  'y', 'o', 'el', 'los', 'las', 'del', 'al', 'por', 'para', 'cada', 'con', 'es', 'son', 'luego', 'hasta', 'desde',
+  ...MONTHS, ...AMBIGUOUS_MONTHS, ...DAYS,
+  'day', 'days', 'week', 'weeks', 'fortnight', 'fortnights', 'month', 'months', 'quarter', 'quarters', 'year', 'years', 'semester', 'semesters',
+  'jour', 'jours', 'semaine', 'semaines', 'mois', 'trimestre', 'trimestres', 'an', 'ans', 'année', 'années',
+  'día', 'días', 'dia', 'dias', 'semana', 'semanas', 'mes', 'meses', 'año', 'años',
+  'payments', 'installments', 'instalments', 'deliveries', 'shipments',
+  'st', 'nd', 'rd', 'th', 'er', 'e', 'x',
+]);
+
 const VALUE_PATTERNS = [
   // $2,000 / € 1 200 / USD 500 / US$3k
   `(?:${SYM}|${L}(?:${alt(CODES)})\\s)\\s?(?:${NUM})${SCALE}${R}(?:\\s+(?:${alt(CURRENCY_WORDS)})${R})?`,
@@ -103,9 +118,14 @@ const VALUE_PATTERNS = [
   `${L}(?:${NUM})${SCALE}${UNIT_TAIL}(?!\\p{N})`,
   // two thousand dollars / a hundred tons
   `${L}(?:a\\s+|an\\s+)?(?:${NW})(?:[\\s-]+(?:and\\s+)?(?:${NW}))*${R}(?:\\s+(?:${alt([...CURRENCY_WORDS, ...CODES, ...UNITS])})${R}(?:\\s+(?:of|de)\\s+[\\p{L}-]+)?)?`,
+  // Any other unit: the word after the number is its unit ("300 croissants", "12 sacks of flour").
+  // Only one unit is used at a time, and it can be anything, so the unit list above is not exhaustive.
+  `${L}(?:${NUM})${SCALE}\\s+(?!(?:${NOT_UNIT})${R})[\\p{L}][\\p{L}'-]*${R}(?:\\s+(?:of|de)\\s+(?!(?:${NOT_UNIT})${R})[\\p{L}-]+)?`,
   // "a ton of wheat", "a dozen eggs" (article + unit)
   `${L}(?:a|an|one)\\s+(?:${alt(['ton', 'tonne', 'kilo', 'liter', 'litre', 'pallet', 'box', 'case', 'dozen'])})${R}(?:\\s+(?:of\\s+)?[\\p{L}-]+)?`,
 ].map((p) => new RegExp(p, 'giu'));
+
+const PERIOD_AFTER = new RegExp(`^\\s+(?:${PERIODS_EN}|${PERIODS_FR}|${PERIODS_ES})${R}`, 'iu');
 
 function collect(text, patterns, kind) {
   const out = [];
@@ -147,10 +167,12 @@ export function findSpans(text) {
   const t = String(text ?? '');
   const timing = resolve(collect(t, TIMING_PATTERNS, 'timing'));
   // Values never overlap timing ("every 2 weeks", "the 15th", "2027" stay timing).
-  const values = resolve(collect(t, VALUE_PATTERNS, 'value'))
-    .filter((v) => !timing.some((k) => v.start < k.end && k.start < v.end))
+  const values = resolve(collect(t, VALUE_PATTERNS, 'value')
+    .filter((v) => !timing.some((k) => v.start < k.end && k.start < v.end)))
     // a lone "one"/"a dozen"-style word with no unit is usually not a quantity ("the first one")
-    .filter((v) => !/^(?:one|un|une|uno|dozen)$/i.test(t.slice(v.start, v.end)));
+    .filter((v) => !/^(?:one|un|une|uno|dozen)$/i.test(t.slice(v.start, v.end)))
+    // a bare number counting periods ("2 weeks", "3 meses") is a duration, not a quantity
+    .filter((v) => !(/^\d+$/.test(t.slice(v.start, v.end)) && PERIOD_AFTER.test(t.slice(v.end))));
   return mergeAdjacent(resolve([...timing, ...values]), t).map((s) => ({ ...s, text: t.slice(s.start, s.end) }));
 }
 
@@ -189,4 +211,37 @@ export function locateSpans(text, list) {
     from = span.end;
   }
   return out.sort((a, b) => a.start - b.start).map((s) => ({ ...s, text: text.slice(s.start, s.end) }));
+}
+
+const VALUE_PREFIX = new RegExp(`^(?:(?:${SYM})\\s?|(?:${alt(CODES)})\\s+)`, 'iu');
+const VALUE_NUMBER = new RegExp(`^(?:(?:${NUM})${SCALE}|(?:a\\s+|an\\s+)?(?:${NW})(?:[\\s-]+(?:and\\s+)?(?:${NW}))*${R}|(?:a|an)${R})`, 'iu');
+
+/**
+ * Split a value capsule into the part before the number (a currency symbol or code),
+ * the number itself and the unit after it: "$2,000" -> ["$", "2,000", ""],
+ * "40 tons of wheat" -> ["", "40", " tons of wheat"]. Only the number is edited
+ * when the user clicks the capsule. Returns lengths; no number found -> all of it is the number.
+ * @returns {{ prefix: number, number: number, suffix: number }}
+ */
+export function splitValue(text) {
+  const t = String(text ?? '');
+  const pre = t.match(VALUE_PREFIX);
+  const prefix = pre ? pre[0].length : 0;
+  const num = t.slice(prefix).match(VALUE_NUMBER);
+  if (!num || !num[0].trim()) return { prefix: 0, number: t.length, suffix: 0 };
+  const number = num[0].replace(/\s+$/, '').length;
+  return { prefix, number, suffix: t.length - prefix - number };
+}
+
+/**
+ * Prefer spans that include the unit: when Claude marks only "3" but the quick
+ * check sees "3 tons", use "3 tons".
+ */
+export function widenValues(text, spans, local = findSpans(text)) {
+  const out = spans.map((s) => {
+    if (s.kind !== 'value') return s;
+    const wider = local.find((l) => l.kind === 'value' && l.start <= s.start && l.end >= s.end && (l.end - l.start) > (s.end - s.start));
+    return wider ? { ...s, start: wider.start, end: wider.end, text: text.slice(wider.start, wider.end) } : s;
+  });
+  return out.filter((s, i) => !out.some((o, j) => j < i && s.start < o.end && o.start < s.end));
 }

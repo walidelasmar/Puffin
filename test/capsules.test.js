@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findSpans, isRecognized, locateSpans } from '../src/indicators.js';
-import { diff, applyEdit, pin, compose, toHTML } from '../src/capsules.js';
+import { findSpans, isRecognized, locateSpans, splitValue, widenValues } from '../src/indicators.js';
+import { diff, applyEdit, pin, compose, toHTML, numberRange } from '../src/capsules.js';
 
 const show = (t) => findSpans(t).map((s) => `${s.kind[0]}:${s.text}`);
 
@@ -70,4 +70,55 @@ test('compose and toHTML', () => {
   assert.equal(toHTML(text, caps, 'p1'),
     'Pay <span class="cap value error active" data-id="p1">$5</span> &lt;now&gt; <span class="cap timing" data-id="a13-20">monthly</span>');
   assert.ok(toHTML('a\n', []).endsWith('<br data-end>'));
+});
+
+test('value capsules include the unit, whatever it is', () => {
+  assert.deepEqual(show('We deliver 3 tons every month'), ['v:3 tons', 't:every month']);
+  assert.deepEqual(show('We sell 300 croissants every day'), ['v:300 croissants', 't:every day']);
+  assert.deepEqual(show('25 kg monthly'), ['v:25 kg', 't:monthly']);
+  assert.deepEqual(show('Pay $2000 monthly'), ['v:$2000', 't:monthly']);
+  assert.deepEqual(show('12k bottles per month'), ['v:12k bottles', 't:per month']);
+  assert.deepEqual(show('12 sacks of flour each week'), ['v:12 sacks of flour', 't:each week']);
+  assert.deepEqual(show('3 tons and 2 weeks later'), ['v:3 tons']);   // "2 weeks" is a duration
+});
+
+test('splitValue separates the number from its currency or unit', () => {
+  const parts = (t) => { const p = splitValue(t); return [t.slice(0, p.prefix), t.slice(p.prefix, p.prefix + p.number), t.slice(p.prefix + p.number)]; };
+  assert.deepEqual(parts('3 tons'), ['', '3', ' tons']);
+  assert.deepEqual(parts('$2,000'), ['$', '2,000', '']);
+  assert.deepEqual(parts('40 tons of wheat'), ['', '40', ' tons of wheat']);
+  assert.deepEqual(parts('USD 500'), ['USD ', '500', '']);
+  assert.deepEqual(parts('3%'), ['', '3', '%']);
+  assert.deepEqual(parts('lots'), ['', 'lots', '']);
+});
+
+test('Claude spans are widened to include the unit', () => {
+  const t = 'We deliver 3 tons every month';
+  assert.deepEqual(widenValues(t, locateSpans(t, [{ text: '3', kind: 'value' }, { text: 'every month', kind: 'timing' }])).map((s) => s.text), ['3 tons', 'every month']);
+});
+
+test('editing a value capsule changes only the number', () => {
+  const before = 'We deliver 3 tons every month';
+  const cap = pin({ start: 11, end: 17, kind: 'value' }, before);   // "3 tons"
+  const n = numberRange(cap);
+  assert.equal(before.slice(n.start, n.end), '3');
+  const after = 'We deliver 250 tons every month';                  // "3" replaced by "250"
+  const r = applyEdit([cap], before, after, cap.id);
+  assert.deepEqual(r.edited, [cap.id]);
+  assert.equal(after.slice(r.pinned[0].start, r.pinned[0].end), '250 tons');
+  const n2 = numberRange(r.pinned[0]);
+  assert.equal(after.slice(n2.start, n2.end), '250');
+});
+
+test('Backspace after a capsule or Delete before it dissolves it', () => {
+  const before = 'We deliver 3 tons every month';
+  const cap = { ...pin({ start: 11, end: 17, kind: 'value' }, before), edited: true };
+  let r = applyEdit([cap], before, 'We deliver 3 ton every month', null);   // Backspace after "tons"
+  assert.equal(r.pinned.length, 0);
+  r = applyEdit([cap], before, 'We deliver3 tons every month', null);      // Delete just before it: outside, kept
+  assert.equal(r.pinned.length, 1);
+  r = applyEdit([cap], before, 'We deliver  tons every month', null);      // Delete of its first character
+  assert.equal(r.pinned.length, 0);
+  // ...and detection redraws a capsule while the words still read as a value
+  assert.deepEqual(show('We deliver 3 ton every month'), ['v:3 ton', 't:every month']);
 });
