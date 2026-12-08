@@ -4,9 +4,9 @@ A web app for projecting and monitoring flows over time: money, but also any qua
 
 ## Trends
 
-The home page lists the trends you have built, in a table: **Name**, **Division** and **Account** (placeholders for now), and **Description**. Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
+A navigation pane on the left (`#6A17E8`) holds the app's pages; for now there is one, **Projected Trends**, which lists the trends you have built, in a table: **Name**, **Division** and **Account** (placeholders for now), and **Description**. Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
 
-A trend opens in the **Trend Builder**, a pane on the right. Next to the trend's name:
+A trend opens in the **Trend Builder**, a pane that slides in from the right over the page, which greys out behind it. Next to the trend's name:
 
 - **Undo** (curved arrow) is grey until you change the name or the description. Clicking it puts both back as they were when you opened the trend.
 - **Close** (×) closes the pane straight away if nothing changed. If something changed, it asks "Save changes to *name*?" with **Cancel**, **Don't save** and **Save**. Opening another trend while there are changes asks the same.
