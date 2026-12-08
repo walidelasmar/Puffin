@@ -27,6 +27,12 @@ function* dueDates(def, anchor, hardStop) {
 
   if (r.frequency === 'once') { yield r.startDate; return; }
 
+  if (r.frequency === 'daily') {
+    const d = new Date(start);
+    while (d <= hardStop) { yield iso(d); d.setUTCDate(d.getUTCDate() + r.interval); }
+    return;
+  }
+
   if (r.frequency === 'weekly') {
     const d = new Date(start);
     if (r.dayOfWeek) {
@@ -134,13 +140,14 @@ const addMonths = (s, n) => {
 
 /**
  * Flows to show right after interpretation: from the earliest start (or today)
- * over 12 months, extended so every dated change is visible and there are at
+ * over 12 months (3 months when something happens every day, so the table stays readable), extended so every dated change is visible and there are at
  * least `minRows` rows (up to 10 years). Returns { from, to, flows }.
  */
 export function previewFlows(defs, today, { months = 12, minRows = 3, maxRows = 120 } = {}) {
   if (!defs.length) return { from: today, to: today, flows: [] };
   const starts = defs.map((d) => d.recurrence.startDate ?? today);
   const from = starts.reduce((a, b) => (a < b ? a : b));
+  if (defs.some((d) => d.recurrence.frequency === 'daily')) months = Math.min(months, 3);
   let to = addDays(addMonths(from, months), -1);
   const lastChange = defs.flatMap((d) => (d.changes ?? []).map((c) => c.effectiveFrom)).sort().pop();
   if (lastChange && lastChange >= to) to = addMonths(lastChange, 2);

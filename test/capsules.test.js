@@ -80,6 +80,8 @@ test('value capsules include the unit, whatever it is', () => {
   assert.deepEqual(show('12k bottles per month'), ['v:12k bottles', 't:per month']);
   assert.deepEqual(show('12 sacks of flour each week'), ['v:12 sacks of flour', 't:each week']);
   assert.deepEqual(show('3 tons and 2 weeks later'), ['v:3 tons']);   // "2 weeks" is a duration
+  assert.deepEqual(show('We sell 100 croissants per day'), ['v:100 croissants', 't:per day']);
+  assert.deepEqual(show('We sell 100 croissants a day'), ['v:100 croissants', 't:a day']);
 });
 
 test('splitValue separates the number from its currency or unit', () => {

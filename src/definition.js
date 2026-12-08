@@ -14,7 +14,7 @@
 //   category:   "Housing",             // or null
 //   amount:     2000,                  // starting quantity, always positive
 //   recurrence: {
-//     frequency:   "monthly",          // "once" | "weekly" | "monthly" | "quarterly" | "yearly"
+//     frequency:   "monthly",          // "once" | "daily" | "weekly" | "monthly" | "quarterly" | "yearly"
 //     interval:    1,                  // every N periods (2 = every other month)
 //     dayOfMonth:  15,                 // 1–31, or -1 for the last day (monthly/quarterly/yearly)
 //     month:       null,               // 1–12 (yearly only; for quarterly, the first month of the cycle)
@@ -30,7 +30,7 @@
 //   questions:   ["..."]               // genuine ambiguities the user should resolve
 // }
 
-export const FREQUENCIES = ['once', 'weekly', 'monthly', 'quarterly', 'yearly'];
+export const FREQUENCIES = ['once', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly'];
 export const CHANGE_TYPES = ['set', 'add', 'percent'];
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -126,6 +126,7 @@ export function describeDefinition(d, locale) {
   const every = (unit) => (r.interval > 1 ? `every ${r.interval} ${unit}s` : `every ${unit}`);
   switch (r.frequency) {
     case 'once': when = `once, on ${date(r.startDate)}`; break;
+    case 'daily': when = every('day'); break;
     case 'weekly': when = `${every('week')}${r.dayOfWeek ? ` on ${days[r.dayOfWeek]}` : ''}`; break;
     case 'monthly': when = `${every('month')}${r.dayOfMonth ? ` on the ${ord(r.dayOfMonth)}` : ''}`; break;
     case 'quarterly': when = `${every('quarter')}${r.dayOfMonth ? ` on the ${ord(r.dayOfMonth)}` : ''}`; break;

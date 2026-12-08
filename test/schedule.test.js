@@ -166,3 +166,20 @@ test('extractJson tolerates surrounding text and rejects garbage', () => {
   assert.deepEqual(extractJson('Here you go: {"movements": []} hope it helps'), { movements: [] });
   assert.throws(() => extractJson('no json here'));
 });
+
+test('daily flows ("100 croissants per day") over a 3-month preview', async () => {
+  const { previewFlows } = await import('../src/schedule.js');
+  const { validateDefinition, normalizeDefinition, describeDefinition } = await import('../src/definition.js');
+  const def = normalizeDefinition({ label: 'Croissants', direction: 'in', unit: 'croissants', amount: 100,
+    recurrence: { frequency: 'daily' }, changes: [{ effectiveFrom: '2027-01-01', type: 'add', value: 20 }] });
+  assert.deepEqual(validateDefinition(def), []);
+  assert.match(describeDefinition(def, 'en-GB'), /every day/);
+  const r = previewFlows([def], '2026-12-08');
+  assert.equal(r.flows.length, 90);
+  assert.equal(r.flows[0].date, '2026-12-08');
+  assert.equal(r.flows[23].date, '2026-12-31');
+  assert.equal(r.flows[23].amount, 100);
+  assert.equal(r.flows[24].amount, 120);
+  const every2 = previewFlows([{ ...def, recurrence: { ...def.recurrence, interval: 2 } }], '2026-12-08');
+  assert.deepEqual(every2.flows.slice(0, 3).map((f) => f.date), ['2026-12-08', '2026-12-10', '2026-12-12']);
+});

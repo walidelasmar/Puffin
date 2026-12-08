@@ -52,7 +52,7 @@
   /* Table */
   #result { margin-top:24px; transition: opacity .2s; }
   #result.stale { opacity:.5; }
-  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); font-size:16px; font-weight:400; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); font-size:13px; font-weight:400; }
   th, td { padding:10px 16px; border-bottom:1px solid var(--line); text-align:left; }
   tr:last-child td { border-bottom:0; }
   tbody tr:hover td { background: var(--lavender-wash); }
@@ -60,6 +60,18 @@
   td.n, th.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
   td.date { white-space:nowrap; font-variant-numeric: tabular-nums; }
   .neg { color:var(--neg); }
+  /* Bar chart: one bar per date, the same quantities as the table */
+  .chart { position:relative; height:220px; margin:0 0 16px; }
+  .chart svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .chart .grid { stroke:var(--line); stroke-width:1; }
+  .chart .zero { stroke:var(--faint); stroke-width:1; }
+  .chart .tick { fill:var(--muted); font-size:12px; font-weight:400; }
+  .chart .bar { fill:var(--value); }
+  .chart .bar.dim { opacity:.35; }
+  .chart .hit { fill:transparent; cursor:default; }
+  .tip { position:absolute; pointer-events:none; background:var(--navy); color:#fff; font-size:13px; font-weight:400; line-height:1.35;
+    padding:6px 10px; border-radius:4px; white-space:nowrap; transform:translate(-50%, calc(-100% - 8px)); }
+  .tip b { font-weight:600; display:block; }
   .more { font-size:14px; color:var(--muted); margin:8px 2px 0; }
   @media (max-width: 600px) { main { margin-top: 28px; } h1 { font-size: 32px; } th, td { padding: 9px 10px; } }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
@@ -340,7 +352,7 @@
     const head = el('tr');
     head.append(el('th', null, 'Date'));
     if (multi) head.append(el('th', null, 'Item'));
-    head.append(el('th', 'n', 'Quantity'));
+    head.append(el('th', 'n', 'Value'));
     const thead = el('thead'); thead.append(head);
     const tbody = el('tbody');
     for (const f of flows) {
@@ -351,9 +363,99 @@
       tbody.append(tr);
     }
     t.append(thead, tbody);
-    const parts = [t];
+    const parts = [drawChart(flows), t];
     if (truncated) parts.push(el('div', 'more', `Showing the first ${flows.length} dates.`));
     box.replaceChildren(...parts);
+  }
+
+  // ---------------------------------------------------------------- chart
+  // One bar per date: the total of that date's rows in the table (one unit at a time).
+  let chartObserver = null;
+  function drawChart(flows) {
+    const byDate = new Map();
+    for (const f of flows) byDate.set(f.date, (byDate.get(f.date) || 0) + f.signedAmount);
+    const data = [...byDate].map(([date, v]) => ({ date, v: Math.round(v * 100) / 100 }));
+    const unit = flows[0]?.unit || '';
+    const box = el('div', 'chart');
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', `Bar chart of ${data.length} dates from ${fmtDate(data[0].date)} to ${fmtDate(data[data.length - 1].date)}; the values are listed in the table below.`);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    const tip = el('div', 'tip'); tip.hidden = true;
+    box.append(svg, tip);
+
+    const niceStep = (span) => { const raw = span / 4, p = 10 ** Math.floor(Math.log10(raw || 1)); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= raw); };
+    const short = (n) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+    const monthLabel = (d) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+    const dayLabel = (d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+
+    const render = () => {
+      const W = box.clientWidth, H = box.clientHeight;
+      if (!W) return;
+      const narrow = W < 520;
+      const L = narrow ? 40 : 52, R = 4, T = 8, B = 24;
+      const lo = Math.min(0, ...data.map((d) => d.v)), hi = Math.max(0, ...data.map((d) => d.v));
+      const step = niceStep((hi - lo) || Math.abs(hi) || 1);
+      let y0 = Math.floor(lo / step) * step, y1 = Math.ceil(hi / step) * step;
+      if (y0 === y1) y1 = y0 + step;
+      const y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+      const slot = (W - L - R) / data.length;
+      const gap = Math.min(2, slot * 0.3);
+      const bw = Math.max(1, Math.min(48, slot - gap));
+      const rx = Math.min(4, bw / 2);
+      let g = '';
+      for (let v = y0; v <= y1 + step / 2; v += step) {
+        const yy = Math.round(y(v)) + 0.5;
+        g += `<line class="${Math.abs(v) < step / 1e6 ? 'zero' : 'grid'}" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/>`;
+        g += `<text class="tick" x="${L - 8}" y="${yy + 4}" text-anchor="end">${short(v)}</text>`;
+      }
+      // Bars: rounded at the data end, square on the zero line.
+      data.forEach((d, i) => {
+        const x = L + slot * i + (slot - bw) / 2, z = y(0), e = y(d.v), h = Math.abs(z - e);
+        if (h < 0.5) return;
+        const top = d.v >= 0, r = Math.min(rx, h);
+        const path = top
+          ? `M${x},${z}V${e + r}Q${x},${e} ${x + r},${e}H${x + bw - r}Q${x + bw},${e} ${x + bw},${e + r}V${z}Z`
+          : `M${x},${z}V${e - r}Q${x},${e} ${x + r},${e}H${x + bw - r}Q${x + bw},${e} ${x + bw},${e - r}V${z}Z`;
+        g += `<path class="bar" data-i="${i}" d="${path}"/>`;
+      });
+      // X labels: a few dates, spaced so they never collide.
+      const spanDays = (new Date(data[data.length - 1].date) - new Date(data[0].date)) / 864e5;
+      const label = spanDays > 120 ? monthLabel : dayLabel;
+      const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((W - L) / (narrow ? 64 : 84)))));
+      let lastText = '';
+      data.forEach((d, i) => {
+        if (i % every) return;
+        const t = label(d.date);
+        if (t === lastText) return;
+        lastText = t;
+        const x = L + slot * (i + 0.5);
+        g += `<text class="tick" x="${x}" y="${H - 6}" text-anchor="middle">${t}</text>`;
+      });
+      // Hover targets: the full column of each date.
+      data.forEach((d, i) => { g += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}"/>`; });
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.innerHTML = g;
+    };
+
+    svg.addEventListener('pointermove', (e) => {
+      const i = e.target.dataset?.i;
+      if (i == null) { hideTip(); return; }
+      const d = data[+i];
+      svg.querySelectorAll('.bar').forEach((b) => b.classList.toggle('dim', b.dataset.i !== i));
+      const r = box.getBoundingClientRect();
+      tip.replaceChildren(el('b', null, fmtDate(d.date)), document.createTextNode(formatQuantity(d.v, unit, 'en-US')));
+      tip.style.left = `${Math.min(Math.max(e.clientX - r.left, 70), r.width - 70)}px`;
+      tip.style.top = `${e.clientY - r.top}px`;
+      tip.hidden = false;
+    });
+    const hideTip = () => { tip.hidden = true; svg.querySelectorAll('.bar.dim').forEach((b) => b.classList.remove('dim')); };
+    svg.addEventListener('pointerleave', hideTip);
+
+    if (chartObserver) chartObserver.disconnect();
+    chartObserver = new ResizeObserver(render);
+    chartObserver.observe(box);
+    return box;
   }
 
   draw(null);

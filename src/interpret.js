@@ -30,7 +30,7 @@ Each <definition>:
   "category": short category or null,
   "amount": the starting quantity as a positive number, or null if not stated,
   "recurrence": {
-    "frequency": "once" | "weekly" | "monthly" | "quarterly" | "yearly",
+    "frequency": "once" | "daily" | "weekly" | "monthly" | "quarterly" | "yearly",
     "interval": every N periods (1 by default; "every other month" = 2),
     "dayOfMonth": 1-31, or -1 for "end of month"/"last day"; null if not stated,
     "month": 1-12 for yearly (or the first month of a quarterly cycle); else null,
@@ -48,6 +48,7 @@ Rules:
 - "increases by 500" => type "add", value 500. "goes up 3%" => type "percent", value 3. "becomes 2,500" => type "set", value 2500. Decreases use negative values.
 - A change "in <month> <year>" takes effect on the 1st of that month.
 - Resolve relative dates ("next month", "in March") against today's date, choosing the next future occurrence.
+- "per day"/"a day"/"every day"/"daily" = daily with interval 1; "every other day" = daily with interval 2.
 - "every two weeks"/"biweekly" = weekly with interval 2. "twice a year" = monthly with interval 6.
 - Only return a definition when the text gives both a timing and a quantity for it; otherwise return "movements": [].
 - Never invent quantities or dates that are not in the text.`;

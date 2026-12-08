@@ -50,6 +50,9 @@ const TIMING_PATTERNS = [
   `${L}(?:every|each)\\s+(?:(?:${SMALL_NUM})\\s+)?(?:${PERIODS_EN}|${alt(DAYS)}|${M})${R}`,
   `${L}(?:on\\s+)?(?:the\\s+)?(?:last|first|final)\\s+(?:business\\s+|working\\s+)?(?:day|week|weekday|monday|friday)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?(?:month|quarter|year|${M})${R}`,
   `${L}per\\s+(?:day|week|month|quarter|year|annum)${R}`,
+  // "100 croissants a day", "40 hours a week"
+  `(?<=\\p{N}[^.\\n]{0,40}\\s)(?:a|an)\\s+(?:day|week|month|quarter|year)${R}`,
+  `${L}every\\s+other\\s+(?:day|week|month|quarter|year)${R}`,
   `${L}(?:daily|weekly|bi-?weekly|fortnightly|monthly|bi-?monthly|quarterly|yearly|annually|semi-?annually|biannually)${R}`,
   `${L}(?:next|last|this|coming)\\s+(?:${PERIODS_EN}|${M}|${alt(DAYS)})${R}`,
   `${L}(?:today|tomorrow|tonight|yesterday)${R}`,
