@@ -2,6 +2,15 @@
 
 A web app for projecting and monitoring flows over time: money, but also any quantity (tons of wheat, units, hours).
 
+## Trends
+
+The home page lists the trends you have built, in a table: **Name**, **Division** and **Account** (placeholders for now), and **Description**. Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
+
+A trend opens in the **Trend Builder**, a pane on the right. Next to the trend's name:
+
+- **Undo** (curved arrow) is grey until you change the name or the description. Clicking it puts both back as they were when you opened the trend.
+- **Close** (×) closes the pane straight away if nothing changed. If something changed, it asks "Save changes to *name*?" with **Cancel**, **Don't save** and **Save**. Opening another trend while there are changes asks the same.
+
 ## Describe a flow in your own words
 
 Type a description such as:
@@ -13,7 +22,7 @@ As you type, the words that say **when** are wrapped in turquoise capsules (`#00
 - **Click a capsule** to change it. In a value capsule only the number is selected and edited; the unit stays ("3 tons" → "250 tons"). If the new value can't be understood 2 seconds after you stop typing in it, the capsule turns pink (`#FF7F97`).
 - **Backspace right after a capsule, or Delete right before it,** erases it like normal text, one character at a time. The capsule disappears, and a new one is drawn whenever the remaining words still read as a value or a timing ("3 tons" → "3 ton" → "3").
 
-The page title ("Unit Projection" by default) is editable, and the cursor starts there; press Enter to move to the text box.
+The trend's name is editable, and the cursor starts there when a trend opens (Tab to it selects all of it); press Enter to move to the text box.
 
 Under the text box, **Timing**, **Value** and **Division** (not used yet, `#FF8F6C`) get a check mark in their colour when the text contains them. Once timing and value are both there, a bar chart (time across, one bar per date; hover a bar for its date and value) and a table of dates and values appear and update as you type:
 
