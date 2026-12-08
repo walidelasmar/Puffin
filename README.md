@@ -13,6 +13,8 @@ As you type, the words that say **when** are wrapped in turquoise capsules (`#00
 - **Click a capsule** to change it. In a value capsule only the number is selected and edited; the unit stays ("3 tons" → "250 tons"). If the new value can't be understood 2 seconds after you stop typing in it, the capsule turns pink (`#FF7F97`).
 - **Backspace right after a capsule, or Delete right before it,** erases it like normal text, one character at a time. The capsule disappears, and a new one is drawn whenever the remaining words still read as a value or a timing ("3 tons" → "3 ton" → "3").
 
+The page title ("Unit Projection" by default) is editable, and the cursor starts there; press Enter to move to the text box.
+
 Under the text box, **Timing**, **Value** and **Division** (not used yet, `#FF8F6C`) get a check mark in their colour when the text contains them. Once timing and value are both there, a bar chart (time across, one bar per date; hover a bar for its date and value) and a table of dates and values appear and update as you type:
 
 | Date | Value |
