@@ -28,9 +28,18 @@
   .nav a:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 
   /* Home: the list of trends */
-  .home { max-width: 1040px; margin: 44px auto 64px; padding: 0 24px 0 calc(220px + 40px); }
-  .home-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 20px; }
-  .home-head h1 { font-size:36px; font-weight:300; line-height:1.1; margin:0; }
+  .home { max-width: calc(220px + 40px + 1000px); margin: 44px 0 64px; padding: 0 32px 0 calc(220px + 40px); }
+  .home h1 { font-size:36px; font-weight:300; line-height:1.1; margin:0 0 22px; }
+  .toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 16px; }
+  .search { position:relative; flex:0 1 340px; }
+  .toolbar .btn { flex:none; }
+  .search svg { position:absolute; left:12px; top:50%; width:18px; height:18px; transform:translateY(-50%); pointer-events:none; }
+  .search input { width:100%; height:40px; font:inherit; font-size:16px; font-weight:400; color:var(--ink); padding:0 12px 0 38px;
+    border:1px solid var(--navy-soft); border-radius:8px; background:#fff; }
+  .search input::placeholder { color:var(--faint); }
+  .search input:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:var(--accent); }
+  /* Names line up with the title and the search bar */
+  #trendTable th:first-child, #trendTable td:first-child { padding-left:0; }
   .btn { white-space:nowrap; font:inherit; font-size:15px; font-weight:600; border:0; border-radius:8px; padding:9px 18px; cursor:pointer; min-height:40px; }
   .btn.primary { background:var(--violet); color:#fff; }
   .btn.primary:hover { background:#5810C9; }
@@ -127,6 +136,7 @@
   @media (max-width: 760px) {
     .nav { position:sticky; bottom:auto; width:auto; padding:8px 10px; display:flex; }
     .home { padding: 0 16px; }
+    .search { flex:1 1 auto; }
   }
   @media (max-width: 600px) { .home { margin-top: 28px; } .pane { padding: 24px 16px 40px; } #title { font-size: 30px; } th, td { padding: 9px 10px; } }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
@@ -138,8 +148,12 @@
 </nav>
 
 <main class="home" id="projected-trends">
-  <div class="home-head">
-    <h1>Projected Trends</h1>
+  <h1>Projected Trends</h1>
+  <div class="toolbar">
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#A9ADC9" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search trends" aria-label="Search trends" autocomplete="off">
+    </label>
     <button id="newTrend" class="btn primary" type="button">New trend</button>
   </div>
   <table id="trendTable">
@@ -147,6 +161,7 @@
     <tbody></tbody>
   </table>
   <p id="emptyList" class="empty" hidden>No trends yet. Click <b>New trend</b> to build one.</p>
+  <p id="noMatch" class="empty" hidden>No trends match your search.</p>
 </main>
 
 <div id="scrim" class="scrim" hidden></div>
@@ -588,7 +603,11 @@
 
   function renderList() {
     const body = $('trendTable').querySelector('tbody');
-    body.replaceChildren(...trends.map((t) => {
+    // Search: every word must appear in the name or the description (any case, accents ignored).
+    const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const words = fold($('search').value).split(/\s+/).filter(Boolean);
+    const shown = trends.filter((t) => { const hay = fold(`${t.name} ${t.description}`); return words.every((w) => hay.includes(w)); });
+    body.replaceChildren(...shown.map((t) => {
       const tr = el('tr');
       tr.dataset.id = t.id;
       tr.tabIndex = 0;
@@ -597,8 +616,9 @@
       tr.append(el('td', null, t.name || 'Untitled trend'), el('td', 'div tbd', '—'), el('td', 'acc tbd', '—'), desc);
       return tr;
     }));
-    $('trendTable').hidden = !trends.length;
+    $('trendTable').hidden = !shown.length;
     $('emptyList').hidden = !!trends.length;
+    $('noMatch').hidden = !trends.length || !!shown.length;
   }
 
   function isDirty() {
@@ -683,6 +703,7 @@
   });
   $('trendTable').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tbody tr')) e.target.click(); });
 
+  $('search').addEventListener('input', renderList);
   renderList();
   draw(null);
 </script>
