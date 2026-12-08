@@ -15,21 +15,22 @@
     --navy:#1E266D; --navy-soft:rgba(30,38,109,.5); --violet:#6A17E8;
     --lavender:#DAC5F9; --lavender-wash:#F6F1FE; --line:#E6DDF7;
     --timing:#00E6DE; --value:#1791FF; --division:#FF8F6C; --error:#FF7F97;
-    --ink:var(--navy); --rule:#00077D; --bar:#00077D; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
+    --ink:var(--navy); --rule:#00077D; --row-line:#E9E9EE; --bar:#40CFFF; --accent:#40CFFF; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
   }
   * { box-sizing: border-box; min-width: 0; }
   body { margin:0; font:300 17px/1.55 Avenir, "Avenir Next", "Nunito Sans", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
   main { max-width: 760px; margin: 48px auto 64px; padding: 0 20px; }
   /* Editable title */
-  h1 { font-size: 40px; font-weight: 300; line-height: 1.1; margin: 0 0 22px; letter-spacing: -0.005em;
+  h1 { color: var(--accent); font-size: 40px; font-weight: 300; line-height: 1.1; margin: 0 0 22px; letter-spacing: -0.005em;
     padding: 2px 0; border-bottom: 1px dashed transparent; outline: none; overflow-wrap: anywhere; cursor: text; }
-  h1:hover, h1:focus { border-bottom-color: var(--faint); }
+  h1:hover { border-bottom-color: var(--faint); }
+  h1:focus { border-bottom: 1px solid var(--accent); }
   h1:empty::before { content: attr(data-placeholder); color: var(--faint); }
 
   /* Editor */
   #editor { min-height:120px; padding:14px 16px; border:1px solid var(--navy-soft); border-radius:4px; background:#fff; color:var(--ink);
     font-weight:400; font-size:17px; line-height:1.9; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
-  #editor:focus { outline:2px solid var(--violet); outline-offset:-1px; border-color:var(--violet); }
+  #editor:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:var(--accent); }
   #editor:empty::before { content: attr(data-placeholder); color: var(--faint); pointer-events: none; }
   .cap { color:#fff; border-radius:999px; padding:2px 8px; margin:0 1px; cursor:pointer; font-weight:600;
     -webkit-box-decoration-break:clone; box-decoration-break:clone; transition: background-color .25s; }
@@ -56,10 +57,10 @@
   #result { margin-top:24px; transition: opacity .2s; }
   #result.stale { opacity:.5; }
   table { width:100%; border-collapse:collapse; background:#fff; border:0; font-size:13px; font-weight:400; }
-  th, td { padding:10px 16px; border-bottom:1px solid var(--rule); text-align:left; }
+  th, td { padding:10px 16px; border-bottom:1px solid var(--row-line); text-align:left; }
   tr:last-child td { border-bottom:0; }
   tbody tr:hover td { background: var(--lavender-wash); }
-  th { font-size:13px; color:var(--navy); font-weight:700; letter-spacing:.02em; background:#fff; border-bottom:2px solid var(--rule); }
+  th { font-size:13px; color:var(--navy); font-weight:700; letter-spacing:.02em; background:#fff; border-bottom:1px solid var(--rule); }
   td.n, th.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
   td.date { white-space:nowrap; font-variant-numeric: tabular-nums; }
   .neg { color:var(--neg); }
@@ -473,6 +474,13 @@
   title.addEventListener('input', () => {
     if (!title.textContent.trim()) title.replaceChildren();   // so the placeholder shows
     document.title = title.textContent.trim() || 'Untitled';
+  });
+  // Reaching the title with Tab selects all of it, so typing replaces it.
+  let pointerDown = false;
+  title.addEventListener('pointerdown', () => { pointerDown = true; });
+  title.addEventListener('focus', () => {
+    if (pointerDown) { pointerDown = false; return; }
+    requestAnimationFrame(() => getSelection().selectAllChildren(title));
   });
   title.focus();
   caretToEnd();
