@@ -33,7 +33,7 @@ As you type, the words that say **when** are wrapped in turquoise capsules (`#00
 
 The trend's name is editable, and the cursor starts there when a trend opens (Tab to it selects all of it); press Enter to move to the text box.
 
-Under the text box, **Timing**, **Value** and **Division** (not used yet, `#FF8F6C`) get a check mark in their colour when the text contains them. Once timing and value are both there, a bar chart (time across, one bar per date; hover a bar for its date and value) and a table of dates and values appear and update as you type:
+Under the text box, five labels each have a pictogram: **Timing** (a clock), **Value** (a weight), **Division** (a house, `#FF8F6C`), **Account** (a credit card) and **Dependency** (two dots joined by an arrow). A label and its pictogram turn from grey to their colour when the text contains them; Division, Account and Dependency are not used yet. Once timing and value are both there, a bar chart (time across, one bar per date; hover a bar for its date and value) and a table of dates and values appear and update as you type:
 
 | Date | Value |
 |---|---|

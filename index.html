@@ -158,12 +158,11 @@
   /* Labels */
   .indicators { display:flex; gap:24px; margin:14px 2px 0; font-size:15px; font-weight:600; flex-wrap:wrap; }
   .ind { display:flex; align-items:center; gap:8px; color:var(--faint); transition: color .2s; }
-  .ind .box { width:18px; height:18px; border-radius:4px; border:1.5px solid #D5D8E6; display:grid; place-items:center; transition: background .2s, border-color .2s; }
-  .ind .box svg { width:12px; height:12px; opacity:0; transform:scale(.5); transition: opacity .2s, transform .2s; }
-  .ind.on .box svg { opacity:1; transform:scale(1); }
-  #indTiming.on { color:var(--timing); } #indTiming.on .box { background:var(--timing); border-color:var(--timing); }
-  #indValue.on { color:var(--value); } #indValue.on .box { background:var(--value); border-color:var(--value); }
-  #indDivision.on { color:var(--division); } #indDivision.on .box { background:var(--division); border-color:var(--division); }
+  .ind svg { width:20px; height:20px; flex:none; }
+  /* A label lights up in its colour, pictogram included, once the text contains it */
+  #indTiming.on { color:var(--timing); }
+  #indValue.on { color:var(--value); }
+  #indDivision.on { color:var(--division); }
 
   .notice { margin:12px 2px 0; font-size:15px; color:var(--muted); }
   .notice button { font:inherit; font-size:15px; font-weight:400; letter-spacing:.03em; margin-left:8px; padding:6px 16px; border:0; background:var(--navy); color:#fff; cursor:pointer; }
@@ -258,9 +257,11 @@
        data-placeholder="Describe a monetary or non-monetary trend, e.g. &quot;I have paid a rent $500/month since December 2025. The rent is set to increase by 20% in January 2027.&quot;"></div>
 
   <div class="indicators" aria-live="polite">
-    <div class="ind" id="indTiming"><span class="box"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 5 9.5 10 3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Timing</span></div>
-    <div class="ind" id="indValue"><span class="box"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 5 9.5 10 3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Value</span></div>
-    <div class="ind" id="indDivision"><span class="box"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 5 9.5 10 3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Division</span></div>
+    <div class="ind" id="indTiming"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Timing</span></div>
+    <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/></svg><span>Value</span></div>
+    <div class="ind" id="indDivision"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Division</span></div>
+    <div class="ind" id="indAccount"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12.5" rx="2"/><path d="M3 10.5h18M7 15h4"/></svg><span>Account</span></div>
+    <div class="ind" id="indDependency"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/><circle cx="20.5" cy="12" r="2.2" fill="currentColor"/><path d="M6.5 12h9.5M13 8.8l3.2 3.2-3.2 3.2"/></svg><span>Dependency</span></div>
   </div>
   <div id="notice" class="notice" hidden></div>
 
