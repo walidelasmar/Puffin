@@ -903,7 +903,12 @@
       chev.setAttribute('aria-expanded', String(open));
       chev.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} the chart of accounts of ${d.name}`);
       chev.innerHTML = ICON_CHEV;
-      headRow.append(h, chev);
+      const delDiv = el('button', 'mini trash');
+      delDiv.type = 'button'; delDiv.dataset.action = 'delete-division';
+      delDiv.setAttribute('aria-label', `Delete ${d.name}`);
+      delDiv.title = 'Delete division';
+      delDiv.innerHTML = ICON_TRASH;
+      headRow.append(h, delDiv, chev);
       sec.append(headRow);
 
       if (open) {
@@ -978,6 +983,8 @@
       document.querySelector(`#divisions section[data-id="${d.id}"] .chev`)?.focus();
     } else if (b.dataset.action === 'add-account') {
       openAccountDialog(d, b.dataset.type);
+    } else if (b.dataset.action === 'delete-division') {
+      askDelete(d, null);
     } else if (b.dataset.action === 'delete-account') {
       const a = d.accounts.find((x) => x.id === b.closest('tr').dataset.acc);
       if (a) askDelete(d, a);
@@ -1081,11 +1088,11 @@
     row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
 
-  // ---- Delete an account, after a warning
+  // ---- Delete an account (or, with no account, the whole division), after a warning
   let toDelete = null;
   function askDelete(d, a) {
     toDelete = { d, a, from: document.activeElement };
-    $('deleteText').textContent = `Are you sure you want to delete ${a.name}?`;
+    $('deleteText').textContent = `Are you sure you want to delete ${a ? a.name : d.name}?`;
     $('deleteDialog').hidden = false;
     $('deleteCancel').focus();
   }
@@ -1094,9 +1101,19 @@
     const t = toDelete; toDelete = null;
     if (!t) return;
     if (!ok) { if (t.from?.isConnected) t.from.focus(); return; }
+    justAdded = null;
+    if (!t.a) {
+      const i = divisions.indexOf(t.d);
+      divisions = divisions.filter((x) => x !== t.d);
+      openDivisions.delete(t.d.id);
+      persistDivisions();
+      renderDivisions();
+      const next = divisions[Math.min(i, divisions.length - 1)];
+      (next ? document.querySelector(`#divisions section[data-id="${next.id}"] .chev`) : $('addDivision'))?.focus();
+      return;
+    }
     t.d.accounts = t.d.accounts.filter((x) => x.id !== t.a.id);
     persistDivisions();
-    justAdded = null;
     renderDivisions();
     document.querySelector(`#divisions section[data-id="${t.d.id}"] .chev`)?.focus();
   }

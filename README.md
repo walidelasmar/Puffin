@@ -18,7 +18,7 @@ The second page in the navigation pane lists every division of the business with
 - Each division starts closed; the arrow on its right opens it. The search bar filters divisions and accounts as you type and opens the divisions it finds.
 - **New Division** asks for a name; the Create Division button stays off while the name is empty or already used. **Import QBO chart of accounts** reads an Account List exported from QBO (CSV, or Excel through SheetJS, loaded when needed; `src/qbo-import.js`). Without an import, the division starts with the QBO categories and no accounts.
 - Click a division's name or any account field (number, name, detail type) to edit it; Enter saves, Escape cancels. A division can't take another division's name, and within a division no two accounts can share a name or a number: the field turns red with the reason, and leaving it puts the old value back.
-- The **+** at the right of each category adds an account to it (name must be new in the division; it is numbered after the others of that category). The bin icon on each account deletes it after "Are you sure you want to delete *name*?".
+- The **+** at the right of each category adds an account to it (name must be new in the division; it is numbered after the others of that category). The bin icon on each account deletes it after "Are you sure you want to delete *name*?"; the bin icon left of a division's arrow deletes the whole division, after the same warning.
 
 ## Describe a flow in your own words
 
