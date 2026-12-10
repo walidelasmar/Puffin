@@ -13,7 +13,7 @@ A trend opens in the **Trend Builder**, a pane that slides in from the right ove
 
 ## Chart of Accounts
 
-The second page in the navigation pane lists every division of the business with its chart of accounts, in the QuickBooks Online structure: accounts grouped by QBO account type (Bank, Accounts receivable, Other Current Assets, … Expenses, Other Income, Other Expense), each with a number, a name and a QBO detail type. The search bar filters divisions and accounts as you type; **Add Division** adds a division, which starts with the generic chart. The app starts with two divisions, **Puffin New York** and **Puffin San Francisco**, each with the generic chart (`src/accounts.js`). Divisions are kept in this browser for now (localStorage).
+The second page in the navigation pane lists every division of the business with its chart of accounts, in the QuickBooks Online structure: accounts grouped by QBO account type (Bank, Accounts receivable, Other Current Assets, … Expenses, Other Income, Other Expense), each with a number, a name and a QBO detail type. Each division starts closed; the arrow on its right opens its chart of accounts, and an open division shows **Add Account**, which asks for the account's category (QBO account type) and name and numbers it after the others of that type. The search bar filters divisions and accounts as you type and opens the divisions it finds; **Add Division** adds a division, which starts with the generic chart. The app starts with two divisions, **Puffin New York** and **Puffin San Francisco**, each with the generic chart (`src/accounts.js`). Divisions are kept in this browser for now (localStorage).
 
 ## Describe a flow in your own words
 

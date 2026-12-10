@@ -80,3 +80,19 @@ export function sortAccounts(accounts) {
     || String(a.number || '').localeCompare(String(b.number || ''), undefined, { numeric: true })
     || a.name.localeCompare(b.name));
 }
+
+// Where each type's numbers start, for numbering new accounts.
+const TYPE_START = {
+  'Bank': 1000, 'Accounts receivable (A/R)': 1100, 'Other Current Assets': 1200, 'Fixed Assets': 1500, 'Other Assets': 1800,
+  'Accounts payable (A/P)': 2000, 'Credit Card': 2100, 'Other Current Liabilities': 2200, 'Long Term Liabilities': 2700,
+  'Equity': 3000, 'Income': 4000, 'Cost of Goods Sold': 5000, 'Expenses': 6000, 'Other Income': 8000, 'Other Expense': 9000,
+};
+
+/** A free number for a new account of this type: 10 after the type's highest number, or where the type starts. */
+export function nextNumber(accounts, type) {
+  const used = new Set(accounts.map((a) => String(a.number)));
+  const same = accounts.filter((a) => a.type === type).map((a) => parseInt(a.number, 10)).filter(Number.isFinite);
+  let n = same.length ? Math.max(...same) + 10 : (TYPE_START[type] ?? 9000);
+  while (used.has(String(n))) n += 1;
+  return String(n);
+}

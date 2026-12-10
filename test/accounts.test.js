@@ -21,3 +21,12 @@ test('two starting divisions, each with its own copy of the chart', () => {
   ny.accounts[0].name = 'Changed';
   assert.equal(sf.accounts[0].name, 'Checking');
 });
+
+test('new accounts get the next free number in their type', async () => {
+  const { nextNumber } = await import('../src/accounts.js');
+  const chart = genericChart();
+  assert.equal(nextNumber(chart, 'Bank'), '1020');
+  assert.equal(nextNumber(chart, 'Expenses'), '7110');
+  assert.equal(nextNumber([], 'Income'), '4000');
+  assert.equal(nextNumber([{ number: '1020', type: 'Other Assets' }, { number: '1010', type: 'Bank' }], 'Bank'), '1021');
+});

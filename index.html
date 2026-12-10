@@ -73,8 +73,22 @@
   .modal[hidden] { display:none; }
   .card { background:#fff; border-radius:12px; padding:24px 24px 18px; width:min(440px, 100%); box-shadow:0 20px 60px rgba(30,38,109,.25); }
   /* Chart of Accounts */
-  .division { margin:0 0 40px; }
-  .division h2 { font-size:22px; font-weight:400; line-height:1.2; margin:0 0 10px; color:var(--navy); }
+  .division { border-bottom:1px solid var(--row-line); }
+  .division.open { border-bottom:0; margin:0 0 28px; }
+  .div-head { display:flex; align-items:center; gap:10px; padding:14px 0; }
+  .division h2 { flex:1; font-size:22px; font-weight:400; line-height:1.2; margin:0; color:var(--navy); }
+  .division.open .div-head { padding-bottom:6px; }
+  .btn.small { font-size:13px; min-height:32px; padding:5px 12px; border-radius:7px; }
+  .chev { width:32px; height:32px; border:0; border-radius:7px; background:none; display:grid; place-items:center; cursor:pointer; padding:0; flex:none; }
+  .chev:hover { background:var(--lavender-wash); }
+  .chev:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .chev svg { width:18px; height:18px; transition:transform .2s ease; }
+  .division.open .chev svg { transform:rotate(180deg); }
+  .coa tr.new td { animation:flash 1.6s ease; }
+  @keyframes flash { from { background:var(--lavender); } to { background:transparent; } }
+  .card select { width:100%; height:42px; font:inherit; font-size:16px; font-weight:400; color:var(--ink); padding:0 10px;
+    border:1px solid var(--navy-soft); border-radius:8px; margin:0 0 14px; background:#fff; }
+  .card select:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:var(--accent); }
   .division h2 small { font-size:13px; color:var(--muted); font-weight:400; margin-left:10px; }
   .coa th:first-child, .coa td:first-child { padding-left:0; }
   .coa td.num { width:72px; color:var(--muted); font-variant-numeric:tabular-nums; }
@@ -223,6 +237,22 @@
   <div id="result"></div>
 </aside>
 
+<div id="accountDialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="accountDialogTitle" hidden>
+  <form class="card" id="accountForm" novalidate>
+    <p id="accountDialogTitle">Add an account</p>
+    <label for="accountType">Category</label>
+    <select id="accountType"></select>
+    <label for="accountName">Account name</label>
+    <input id="accountName" autocomplete="off" maxlength="100">
+    <div class="err" id="accountErr" role="alert"></div>
+    <div class="row">
+      <button id="accountCancel" class="btn ghost" type="button">Cancel</button>
+      <span class="spacer"></span>
+      <button class="btn primary" type="submit">Add Account</button>
+    </div>
+  </form>
+</div>
+
 <div id="divisionDialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="divisionDialogTitle" hidden>
   <form class="card" id="divisionForm" novalidate>
     <p id="divisionDialogTitle">Add a division</p>
@@ -256,7 +286,7 @@
   import { interpret } from './src/interpret.js';
   import { findSpans, isRecognized, locateSpans, widenValues } from './src/indicators.js';
   import { applyEdit, pin, compose, toHTML, numberRange, inNumber } from './src/capsules.js';
-  import { defaultDivisions, genericChart, sortAccounts } from './src/accounts.js';
+  import { ACCOUNT_TYPES, defaultDivisions, genericChart, sortAccounts, nextNumber } from './src/accounts.js';
 
   const LOCALE = 'en-GB';
   const DEBOUNCE_MS = 600;      // pause before asking Claude
@@ -776,10 +806,25 @@
       const accounts = !words.length || has(d.name) ? d.accounts
         : d.accounts.filter((a) => has(`${d.name} ${a.number} ${a.name} ${a.type} ${a.detail}`));
       if (!accounts.length) continue;
-      const sec = el('section', 'division');
+      const open = words.length > 0 || openDivisions.has(d.id);    // a search opens every division it finds
+      const sec = el('section', open ? 'division open' : 'division');
       sec.setAttribute('aria-label', d.name);
+      sec.dataset.id = d.id;
       const h = el('h2', null, d.name);
       h.append(el('small', null, `${d.accounts.length} accounts`));
+      const headRow = el('div', 'div-head');
+      headRow.append(h);
+      if (open) {
+        const add = el('button', 'btn primary small', 'Add Account');
+        add.type = 'button'; add.dataset.action = 'add-account';
+        headRow.append(add);
+      }
+      const chev = el('button', 'chev');
+      chev.type = 'button'; chev.dataset.action = 'toggle';
+      chev.setAttribute('aria-expanded', String(open));
+      chev.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} the chart of accounts of ${d.name}`);
+      chev.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1E266D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+      headRow.append(chev);
       const t = el('table', 'coa');
       const head = el('tr');
       head.append(el('th', null, 'Number'), el('th', null, 'Account'), el('th', null, 'Detail type'));
@@ -791,12 +836,12 @@
           lastType = a.type;
           const tr = el('tr', 'type'); const td = el('td', null, a.type); td.colSpan = 3; tr.append(td); body.append(tr);
         }
-        const tr = el('tr');
+        const tr = el('tr', `${d.id}:${a.number}` === justAdded ? 'new' : null);
         tr.append(el('td', 'num', a.number || ''), el('td', null, a.name), el('td', 'detail', a.detail || ''));
         body.append(tr);
       }
       t.append(thead, body);
-      sec.append(h, t);
+      if (open) sec.append(headRow, t); else sec.append(headRow);
       shown.push(sec);
     }
     box.replaceChildren(...shown);
@@ -804,6 +849,62 @@
     $('coaNoMatch').hidden = !divisions.length || !!shown.length;
   }
   $('coaSearch').addEventListener('input', renderDivisions);
+
+  // Each division opens and closes with the arrow on its right; open, it offers Add Account.
+  const openDivisions = new Set();
+  let justAdded = null;
+  $('divisions').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-action]');
+    if (!b) return;
+    const id = b.closest('section').dataset.id;
+    if (b.dataset.action === 'toggle') {
+      if ($('coaSearch').value.trim()) { $('coaSearch').value = ''; openDivisions.clear(); }
+      if (openDivisions.has(id)) openDivisions.delete(id); else openDivisions.add(id);
+      justAdded = null;
+      renderDivisions();
+      document.querySelector(`#divisions section[data-id="${id}"] .chev`)?.focus();
+    } else if (b.dataset.action === 'add-account') {
+      openAccountDialog(id);
+    }
+  });
+
+  // Add Account: choose its category (QBO account type) and give it a name.
+  const accountDialog = $('accountDialog');
+  $('accountType').replaceChildren(...ACCOUNT_TYPES.map((t) => { const o = el('option', null, t); o.value = t; return o; }));
+  let accountDivision = null;
+  function openAccountDialog(id) {
+    accountDivision = divisions.find((d) => d.id === id);
+    if (!accountDivision) return;
+    $('accountDialogTitle').textContent = `Add an account to ${accountDivision.name}`;
+    $('accountType').value = 'Expenses';
+    $('accountName').value = ''; $('accountErr').textContent = '';
+    accountDialog.hidden = false;
+    $('accountType').focus();
+  }
+  function closeAccountDialog() {
+    accountDialog.hidden = true;
+    const id = accountDivision?.id; accountDivision = null;
+    document.querySelector(`#divisions section[data-id="${id}"] [data-action="add-account"]`)?.focus();
+  }
+  $('accountCancel').addEventListener('click', closeAccountDialog);
+  accountDialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeAccountDialog(); } });
+  $('accountName').addEventListener('input', () => { $('accountErr').textContent = ''; });
+  $('accountForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const d = accountDivision;
+    const name = $('accountName').value.replace(/\s+/g, ' ').trim();
+    const type = $('accountType').value;
+    if (!name) { $('accountErr').textContent = 'Give the account a name.'; $('accountName').focus(); return; }
+    if (d.accounts.some((a) => fold(a.name) === fold(name))) { $('accountErr').textContent = `${d.name} already has an account with this name.`; $('accountName').focus(); return; }
+    const number = nextNumber(d.accounts, type);
+    d.accounts.push({ number, name, type, detail: '' });
+    persistDivisions();
+    justAdded = `${d.id}:${number}`;
+    openDivisions.add(d.id);
+    renderDivisions();
+    closeAccountDialog();
+    document.querySelector(`#divisions section[data-id="${d.id}"] tr.new`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
 
   // Add Division: name it; it starts with the generic chart of accounts.
   const divisionDialog = $('divisionDialog');
@@ -825,6 +926,7 @@
     const d = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, accounts: genericChart() };
     divisions.push(d);
     persistDivisions();
+    openDivisions.add(d.id);
     $('coaSearch').value = '';
     renderDivisions();
     closeDivisionDialog();
