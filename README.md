@@ -4,7 +4,7 @@ A web app for projecting and monitoring flows over time: money, but also any qua
 
 ## Trends
 
-A navigation pane on the left (`#6A17E8`) holds the app's pages: **Projected Trends** and **Chart of Accounts**. **Projected Trends** lists the trends you have built, in a table: **Name**, **Division** and **Account** (placeholders for now), and **Description**. The search bar above the table filters the list as you type (by name or description). Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
+A navigation pane on the left (`#6A17E8`) holds the app's pages: **Trends** and **Chart of Accounts**. **Trends** lists the trends you have built, in a table: **Name**, **Division** and **Account** (placeholders for now), and **Description**. The search bar above the table filters the list as you type (by name or description). Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
 
 A trend opens in the **Trend Builder**, a pane that slides in from the right over the page, which greys out behind it. Next to the trend's name:
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Projected Trends</title>
+<title>Trends</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,300;6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
@@ -204,12 +204,12 @@
 </head>
 <body>
 <nav class="nav" aria-label="Main">
-  <a href="#projected-trends" data-page="projected-trends" aria-current="page">Projected Trends</a>
+  <a href="#trends" data-page="trends" aria-current="page">Trends</a>
   <a href="#chart-of-accounts" data-page="chart-of-accounts">Chart of Accounts</a>
 </nav>
 
-<main class="home" id="page-projected-trends">
-  <h1>Projected Trends</h1>
+<main class="home" id="page-trends">
+  <h1>Trends</h1>
   <div class="toolbar">
     <label class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#A9ADC9" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -1217,12 +1217,13 @@
 
   // ---------------------------------------------------------------- pages
   // The navigation pane switches pages with the address's #name.
-  const PAGES = { 'projected-trends': 'Projected Trends', 'chart-of-accounts': 'Chart of Accounts' };
+  const PAGES = { 'trends': 'Trends', 'chart-of-accounts': 'Chart of Accounts' };
   function showPage() {
-    const id = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'projected-trends';
-    if (id !== 'projected-trends' && current) {             // leaving the trends page closes the Trend Builder
+    const asked = location.hash.slice(1) === 'projected-trends' ? 'trends' : location.hash.slice(1);   // old links still work
+    const id = PAGES[asked] ? asked : 'trends';
+    if (id !== 'trends' && current) {             // leaving the trends page closes the Trend Builder
       if (isDirty()) {                                     // ask first; stay on the trend until answered
-        history.replaceState(null, '', '#projected-trends');
+        history.replaceState(null, '', '#trends');
         leave(() => { closePane(); location.hash = id; });
         return;
       }
