@@ -20,12 +20,26 @@ let nextId = 1;
  * Where one string differs from another: removed [start, oldEnd) of `before`,
  * replaced by `inserted` characters of `after`.
  */
-export function diff(before, after) {
+export function diff(before, after, caret = null) {
   let p = 0;
   const max = Math.min(before.length, after.length);
   while (p < max && before[p] === after[p]) p++;
   let s = 0;
   while (s < max - p && before[before.length - 1 - s] === after[after.length - 1 - s]) s++;
+  // A pure insertion or deletion next to identical characters can sit in several
+  // places (a space typed before a space). The caret after the edit says where
+  // it really happened; without it, the rightmost place is used.
+  if (caret != null && p + s === max && before.length !== after.length) {
+    const len = Math.abs(after.length - before.length);
+    let lo = 0;
+    while (lo < max && before[before.length - 1 - lo] === after[after.length - 1 - lo]) lo++;
+    const left = max - lo;                                   // the leftmost place it can sit
+    const want = before.length < after.length ? caret - len : caret;
+    const start = Math.max(left, Math.min(p, want));
+    return before.length < after.length
+      ? { start, oldEnd: start, inserted: len }
+      : { start, oldEnd: start + len, inserted: 0 };
+  }
   return { start: p, oldEnd: before.length - s, inserted: after.length - p - s };
 }
 
@@ -35,8 +49,8 @@ export function diff(before, after) {
  * reaches into is dissolved (dropped, so detection takes over again).
  * Returns the new list and the ids that were edited.
  */
-export function applyEdit(pinned, before, after, activeId = null) {
-  const { start, oldEnd, inserted } = diff(before, after);
+export function applyEdit(pinned, before, after, activeId = null, caret = null) {
+  const { start, oldEnd, inserted } = diff(before, after, caret);
   const delta = inserted - (oldEnd - start);
   const edited = [];
   const out = [];

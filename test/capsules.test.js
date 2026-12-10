@@ -124,3 +124,28 @@ test('Backspace after a capsule or Delete before it dissolves it', () => {
   // ...and detection redraws a capsule while the words still read as a value
   assert.deepEqual(show('We deliver 3 ton every month'), ['v:3 ton', 't:every month']);
 });
+
+test('division names typed in the text become division spans', async () => {
+  const { findNames, isName, withNames } = await import('../src/indicators.js');
+  const names = ['Puffin New York', 'Puffin San Francisco', 'Puffin New York City'];
+  const t = 'Rent for puffin new  york is $2000 a month; Puffin New York City pays $500. Puffin New Yorker is not one.';
+  assert.deepEqual(findNames(t, names).map((s) => s.text), ['puffin new  york', 'Puffin New York City']);
+  assert.ok(isName(' puffin  san francisco ', names));
+  assert.ok(!isName('Puffin Lyon', names));
+  const merged = withNames(findSpans(t), findNames(t, names));
+  assert.deepEqual(merged.filter((s) => s.kind === 'division').length, 2);
+  assert.ok(merged.some((s) => s.kind === 'value' && s.text === '$2000'));
+});
+
+test('an edit next to identical characters lands where the caret says', () => {
+  // a space typed at the end of "Puffin", before " pays"
+  assert.deepEqual(diff('Puffin pays', 'Puffin  pays', 7), { start: 6, oldEnd: 6, inserted: 1 });
+  assert.deepEqual(diff('Puffin pays', 'Puffin  pays', 8), { start: 7, oldEnd: 7, inserted: 1 });
+  assert.deepEqual(diff('Puffin pays', 'Puffin  pays'), { start: 7, oldEnd: 7, inserted: 1 });   // no caret: as before
+  // Backspace of one of two spaces
+  assert.deepEqual(diff('a  b', 'a b', 1), { start: 1, oldEnd: 2, inserted: 0 });
+  // the active capsule keeps a space typed at its end
+  const cap = { id: 'p1', start: 0, end: 6, kind: 'division', status: 'ok', edited: false, prefix: 0, suffix: 0 };
+  const r = applyEdit([cap], 'Puffin pays', 'Puffin  pays', 'p1', 7);
+  assert.equal(r.pinned[0].end, 7);
+});

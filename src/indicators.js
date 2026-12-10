@@ -248,3 +248,38 @@ export function widenValues(text, spans, local = findSpans(text)) {
   });
   return out.filter((s, i) => !out.some((o, j) => j < i && s.start < o.end && o.start < s.end));
 }
+
+/**
+ * Where the given names appear in the text, as whole words (any case, any
+ * spacing between words): used for division names. Longer names win
+ * ("Puffin New York City" over "Puffin New York").
+ * @returns {Array<{start:number,end:number,kind:string,text:string}>}
+ */
+export function findNames(text, names, kind = 'division') {
+  const t = String(text ?? '');
+  const list = [...new Set((names || []).map((n) => String(n ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
+  const out = [];
+  for (const name of list) {
+    const body = name.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'giu');
+    for (const m of t.matchAll(re)) {
+      const start = m.index, end = m.index + m[0].length;
+      if (out.some((o) => start < o.end && o.start < end)) continue;
+      out.push({ start, end, kind, text: m[0] });
+    }
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** Is this text exactly one of the names (any case, any spacing)? */
+export function isName(text, names) {
+  const f = (x) => String(x ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return (names || []).some((n) => f(n) && f(n) === f(text));
+}
+
+/** Put the name spans first: other spans that overlap a name are dropped. */
+export function withNames(spans, nameSpans) {
+  const kept = spans.filter((s) => !nameSpans.some((n) => s.start < n.end && n.start < s.end));
+  return [...kept, ...nameSpans].sort((a, b) => a.start - b.start);
+}

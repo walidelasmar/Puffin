@@ -152,6 +152,7 @@
     -webkit-box-decoration-break:clone; box-decoration-break:clone; transition: background-color .25s; }
   .cap.timing { background:var(--timing); }
   .cap.value { background:var(--value); }
+  .cap.division { background:var(--division); }
   .cap.error { background:var(--error); }
   .cap.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--navy); cursor:text; }
 
@@ -332,7 +333,7 @@
   import { formatQuantity } from './src/definition.js';
   import { previewFlows } from './src/schedule.js';
   import { interpret } from './src/interpret.js';
-  import { findSpans, isRecognized, locateSpans, widenValues } from './src/indicators.js';
+  import { findSpans, isRecognized, locateSpans, widenValues, findNames, isName, withNames } from './src/indicators.js';
   import { applyEdit, pin, compose, toHTML, numberRange, inNumber } from './src/capsules.js';
   import { ACCOUNT_TYPES, defaultDivisions, sortAccounts, nextNumber } from './src/accounts.js';
   import { parseCsv, accountsFromRows } from './src/qbo-import.js';
@@ -385,12 +386,16 @@
   }
 
   // ---------------------------------------------------------------- spans
+  // Division names (from the Chart of Accounts) typed in the text become division capsules.
+  const divisionNames = () => { try { return divisions.map((d) => d.name); } catch { return []; } };   // divisions load further down
   function autoSpans() {
     const r = results.get(text);
-    return r && r.spans ? widenValues(text, locateSpans(text, r.spans)) : findSpans(text);
+    const spans = r && r.spans ? widenValues(text, locateSpans(text, r.spans)) : findSpans(text);
+    return withNames(spans, findNames(text, divisionNames()));
   }
   function capsuleOk(c) {
     const t = text.slice(c.start, c.end);
+    if (c.kind === 'division') return isName(t, divisionNames());
     if (isRecognized(t, c.kind)) return true;
     const r = results.get(text);   // Claude may understand what the quick check can't ("next spring")
     return !!(r && r.spans && locateSpans(text, r.spans).some((s) => s.kind === c.kind && s.start < c.end && c.start < s.end));
@@ -404,6 +409,7 @@
     const live = capsules.filter((c) => c.status !== 'error' && text.slice(c.start, c.end).trim());
     $('indTiming').classList.toggle('on', live.some((c) => c.kind === 'timing'));
     $('indValue').classList.toggle('on', live.some((c) => c.kind === 'value'));
+    $('indDivision').classList.toggle('on', live.some((c) => c.kind === 'division'));
     drawTable();
     updateDirty();
   }
@@ -412,7 +418,7 @@
   function commit(next, sel, { record = true } = {}) {
     if (next === text) return;
     if (record) { undo.push({ text, pinned, sel: getSel() }); if (undo.length > 200) undo.shift(); redo.length = 0; }
-    const res = applyEdit(pinned, text, next, activeId);
+    const res = applyEdit(pinned, text, next, activeId, sel && sel.anchor === sel.focus ? sel.focus : null);
     text = next;
     pinned = res.pinned;
     if (activeId && !pinned.some((c) => c.id === activeId)) activeId = null;
