@@ -31,7 +31,7 @@
   .home { max-width: calc(220px + 40px + 1000px); margin: 44px 0 64px; padding: 0 32px 0 calc(220px + 40px); }
   .home h1 { font-size:36px; font-weight:300; line-height:1.1; margin:0 0 22px; }
   .toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 16px; }
-  .search { position:relative; flex:0 1 340px; }
+  .search { position:relative; flex:1 1 auto; }
   .toolbar .btn { flex:none; }
   .search svg { position:absolute; left:12px; top:50%; width:18px; height:18px; transform:translateY(-50%); pointer-events:none; }
   .search input { width:100%; height:40px; font:inherit; font-size:16px; font-weight:400; color:var(--ink); padding:0 12px 0 38px;
@@ -197,7 +197,6 @@
     .nav { position:sticky; bottom:auto; width:auto; padding:8px 10px; display:flex; gap:4px; overflow-x:auto; }
     .nav a { white-space:nowrap; }
     .home { padding: 0 16px; }
-    .search { flex:1 1 auto; }
   }
   @media (max-width: 600px) { .home { margin-top: 28px; } .pane { padding: 24px 16px 40px; } #title { font-size: 30px; } th, td { padding: 9px 10px; } }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
@@ -233,10 +232,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#A9ADC9" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="coaSearch" type="search" placeholder="Search accounts" aria-label="Search divisions and accounts" autocomplete="off">
     </label>
-    <button id="addDivision" class="btn primary" type="button">Add Division</button>
+    <button id="addDivision" class="btn primary" type="button">New Division</button>
   </div>
   <div id="divisions"></div>
-  <p id="noDivisions" class="empty" hidden>No divisions yet. Click <b>Add Division</b> to add one.</p>
+  <p id="noDivisions" class="empty" hidden>No divisions yet. Click <b>New Division</b> to add one.</p>
   <p id="coaNoMatch" class="empty" hidden>No divisions or accounts match your search.</p>
 </main>
 
@@ -286,7 +285,7 @@
 
 <div id="divisionDialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="divisionDialogTitle" hidden>
   <form class="card" id="divisionForm" novalidate>
-    <p id="divisionDialogTitle">Add a division</p>
+    <p id="divisionDialogTitle">New division</p>
     <label for="divisionName">Division name</label>
     <input id="divisionName" autocomplete="off" maxlength="80">
     <div class="err" id="divisionErr" role="alert"></div>
@@ -298,7 +297,7 @@
     <div class="row">
       <button id="divisionCancel" class="btn ghost" type="button">Cancel</button>
       <span class="spacer"></span>
-      <button id="divisionOk" class="btn primary" type="submit" disabled>Add Division</button>
+      <button id="divisionOk" class="btn primary" type="submit" disabled>Create Division</button>
     </div>
   </form>
 </div>
@@ -1105,7 +1104,7 @@
   $('deleteOk').addEventListener('click', () => endDelete(true));
   $('deleteDialog').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); endDelete(false); } });
 
-  // ---- Add Division: a new name; optionally a chart of accounts imported from QBO.
+  // ---- New Division: a new name; optionally a chart of accounts imported from QBO.
   // Without an import, the division starts with the QBO categories and no accounts.
   const divisionDialog = $('divisionDialog');
   let imported = null;                      // { accounts, file } from an import
