@@ -153,6 +153,17 @@
   .cap.timing { background:var(--timing); }
   .cap.value { background:var(--value); }
   .cap.division { background:var(--division); }
+  .cap.division::after { content:''; display:inline-block; width:0; height:0; margin-left:6px; vertical-align:2px;
+    border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #fff; }
+  /* Division capsule dropdown */
+  .menu { position:fixed; z-index:15; min-width:220px; max-width:min(360px, calc(100vw - 16px)); max-height:min(320px, 50vh); overflow-y:auto;
+    background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 32px rgba(30,38,109,.18); padding:6px; }
+  .menu button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-size:15px; font-weight:400; color:var(--navy);
+    background:none; border:0; border-radius:6px; padding:9px 10px; cursor:pointer; }
+  .menu button:hover, .menu button:focus-visible { background:var(--lavender-wash); outline:none; }
+  .menu button .tick { width:16px; flex:none; color:var(--division); font-weight:700; }
+  .menu button[aria-selected="true"] { font-weight:600; }
+  .menu .none { padding:9px 10px; font-size:14px; color:var(--muted); }
   .cap.error { background:var(--error); }
   .cap.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--navy); cursor:text; }
 
@@ -316,6 +327,7 @@
 </div>
 
 <div id="editTip" class="edit-tip" role="alert" hidden></div>
+<div id="divMenu" class="menu" role="listbox" aria-label="Divisions" hidden></div>
 
 <div id="saveDialog" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="saveText" hidden>
   <div class="card">
@@ -498,12 +510,70 @@
     if (s && s.anchor !== s.focus) return;         // user is selecting text: leave it
     const c = capsules.find((x) => x.id === span.dataset.id);
     if (!c || c.id === activeId) return;            // click inside the capsule being edited: normal caret
+    if (c.kind === 'division') { openDivMenu(c, span); return; }
     let p = pinned.find((x) => x.id === c.id);
     if (!p) { p = pin(c, text); pinned = [...pinned, p]; }
     activeId = p.id;
     const n = numberRange(p);
     draw({ anchor: n.start, focus: n.end });
   });
+
+  // ---------------------------------------------------------------- division dropdown
+  // Clicking a division capsule opens the list of divisions; picking one replaces the name.
+  const divMenu = $('divMenu');
+  let menuFor = null;                     // { start, end } of the capsule the menu belongs to
+  function openDivMenu(c, span) {
+    if (activeId) leaveCapsule();
+    menuFor = { start: c.start, end: c.end };
+    const now = text.slice(c.start, c.end);
+    const names = divisionNames();
+    divMenu.replaceChildren();
+    if (!names.length) divMenu.append(el('div', 'none', 'No divisions yet. Add them in the Chart of Accounts.'));
+    for (const name of names) {
+      const b = el('button');
+      b.type = 'button';
+      b.setAttribute('role', 'option');
+      const on = isName(now, [name]);
+      b.setAttribute('aria-selected', String(on));
+      b.append(el('span', 'tick', on ? '✓' : ''), el('span', null, name));
+      b.addEventListener('click', () => chooseDivision(name));
+      divMenu.append(b);
+    }
+    divMenu.hidden = false;
+    const r = span.getBoundingClientRect();
+    const h = divMenu.offsetHeight, w = divMenu.offsetWidth;
+    divMenu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    divMenu.style.top = `${r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6}px`;
+    (divMenu.querySelector('[aria-selected="true"]') || divMenu.querySelector('button'))?.focus();
+  }
+  function closeDivMenu(refocus = true) {
+    if (divMenu.hidden) return;
+    divMenu.hidden = true;
+    const at = menuFor; menuFor = null;
+    if (refocus && at) { editor.focus(); setSel({ anchor: at.end, focus: at.end }); }
+  }
+  function chooseDivision(name) {
+    const at = menuFor;
+    divMenu.hidden = true; menuFor = null;
+    editor.focus();
+    if (!at) return;
+    if (text.slice(at.start, at.end) === name) { setSel({ anchor: at.end, focus: at.end }); return; }
+    pinned = pinned.filter((p) => !(p.start < at.end && at.start < p.end));
+    const end = at.start + name.length;
+    commit(text.slice(0, at.start) + name + text.slice(at.end), { anchor: end, focus: end });
+  }
+  divMenu.addEventListener('keydown', (e) => {
+    const items = [...divMenu.querySelectorAll('button')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); items[0]?.focus(); }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeDivMenu(); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (!divMenu.hidden && !divMenu.contains(e.target)) closeDivMenu(false); }, true);
+  $('pane').addEventListener('scroll', () => closeDivMenu(false));
+  window.addEventListener('resize', () => closeDivMenu(false));
 
   function leaveCapsule() {
     const c = pinned.find((x) => x.id === activeId);
@@ -786,6 +856,7 @@
 
   let hideTimer = null;
   function closePane() {
+    closeDivMenu(false);
     current = null;
     clearTimeout(askTimer);
     if (controller) { controller.abort(); controller = null; }
