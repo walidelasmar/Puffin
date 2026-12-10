@@ -72,6 +72,21 @@
   .modal { position:fixed; inset:0; background:rgba(30,38,109,.28); display:grid; place-items:center; padding:20px; z-index:10; }
   .modal[hidden] { display:none; }
   .card { background:#fff; border-radius:12px; padding:24px 24px 18px; width:min(440px, 100%); box-shadow:0 20px 60px rgba(30,38,109,.25); }
+  /* Chart of Accounts */
+  .division { margin:0 0 40px; }
+  .division h2 { font-size:22px; font-weight:400; line-height:1.2; margin:0 0 10px; color:var(--navy); }
+  .division h2 small { font-size:13px; color:var(--muted); font-weight:400; margin-left:10px; }
+  .coa th:first-child, .coa td:first-child { padding-left:0; }
+  .coa td.num { width:72px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .coa tr.type td { padding-top:18px; padding-bottom:6px; font-weight:700; color:var(--navy); border-bottom-color:var(--line); }
+  .coa tbody tr.type:first-child td { padding-top:12px; }
+  .coa td.detail { color:var(--muted); }
+  .card label { display:block; font-size:14px; font-weight:600; color:var(--navy); margin:0 0 6px; }
+  .card input { width:100%; height:42px; font:inherit; font-size:16px; font-weight:400; color:var(--ink); padding:0 12px;
+    border:1px solid var(--navy-soft); border-radius:8px; margin:0 0 6px; }
+  .card input:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:var(--accent); }
+  .card .hint { font-size:13px; color:var(--muted); margin:0 0 20px; font-weight:400; }
+  .card .err { font-size:13px; color:var(--neg); margin:0 0 12px; min-height:18px; }
   .card p { margin:0 0 22px; font-size:18px; font-weight:600; color:var(--navy); overflow-wrap:anywhere; }
   .card .row { display:flex; align-items:center; gap:8px; }
   .card .row .spacer { flex:1; }
@@ -134,7 +149,8 @@
   .tip b { font-weight:600; display:block; }
   .more { font-size:14px; color:var(--muted); margin:8px 2px 0; }
   @media (max-width: 760px) {
-    .nav { position:sticky; bottom:auto; width:auto; padding:8px 10px; display:flex; }
+    .nav { position:sticky; bottom:auto; width:auto; padding:8px 10px; display:flex; gap:4px; overflow-x:auto; }
+    .nav a { white-space:nowrap; }
     .home { padding: 0 16px; }
     .search { flex:1 1 auto; }
   }
@@ -144,10 +160,11 @@
 </head>
 <body>
 <nav class="nav" aria-label="Main">
-  <a href="#projected-trends" aria-current="page">Projected Trends</a>
+  <a href="#projected-trends" data-page="projected-trends" aria-current="page">Projected Trends</a>
+  <a href="#chart-of-accounts" data-page="chart-of-accounts">Chart of Accounts</a>
 </nav>
 
-<main class="home" id="projected-trends">
+<main class="home" id="page-projected-trends">
   <h1>Projected Trends</h1>
   <div class="toolbar">
     <label class="search">
@@ -162,6 +179,20 @@
   </table>
   <p id="emptyList" class="empty" hidden>No trends yet. Click <b>New trend</b> to build one.</p>
   <p id="noMatch" class="empty" hidden>No trends match your search.</p>
+</main>
+
+<main class="home" id="page-chart-of-accounts" hidden>
+  <h1>Chart of Accounts</h1>
+  <div class="toolbar">
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#A9ADC9" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="coaSearch" type="search" placeholder="Search accounts" aria-label="Search divisions and accounts" autocomplete="off">
+    </label>
+    <button id="addDivision" class="btn primary" type="button">Add Division</button>
+  </div>
+  <div id="divisions"></div>
+  <p id="noDivisions" class="empty" hidden>No divisions yet. Click <b>Add Division</b> to add one.</p>
+  <p id="coaNoMatch" class="empty" hidden>No divisions or accounts match your search.</p>
 </main>
 
 <div id="scrim" class="scrim" hidden></div>
@@ -192,6 +223,21 @@
   <div id="result"></div>
 </aside>
 
+<div id="divisionDialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="divisionDialogTitle" hidden>
+  <form class="card" id="divisionForm" novalidate>
+    <p id="divisionDialogTitle">Add a division</p>
+    <label for="divisionName">Division name</label>
+    <input id="divisionName" autocomplete="off" maxlength="80">
+    <div class="hint">It starts with the generic QuickBooks Online chart of accounts.</div>
+    <div class="err" id="divisionErr" role="alert"></div>
+    <div class="row">
+      <button id="divisionCancel" class="btn ghost" type="button">Cancel</button>
+      <span class="spacer"></span>
+      <button class="btn primary" type="submit">Add Division</button>
+    </div>
+  </form>
+</div>
+
 <div id="saveDialog" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="saveText" hidden>
   <div class="card">
     <p id="saveText"></p>
@@ -210,6 +256,7 @@
   import { interpret } from './src/interpret.js';
   import { findSpans, isRecognized, locateSpans, widenValues } from './src/indicators.js';
   import { applyEdit, pin, compose, toHTML, numberRange, inNumber } from './src/capsules.js';
+  import { defaultDivisions, genericChart, sortAccounts } from './src/accounts.js';
 
   const LOCALE = 'en-GB';
   const DEBOUNCE_MS = 600;      // pause before asking Claude
@@ -705,6 +752,108 @@
 
   $('search').addEventListener('input', renderList);
   renderList();
+
+  // ---------------------------------------------------------------- chart of accounts
+  // Divisions and their charts of accounts, kept in this browser for now.
+  // The first visit starts with Puffin New York and Puffin San Francisco.
+  const DIV_STORE = 'puffin.divisions.v1';
+  let divisions = null;
+  try { divisions = JSON.parse(localStorage.getItem(DIV_STORE)); } catch { divisions = null; }
+  if (!Array.isArray(divisions)) divisions = defaultDivisions();
+  const persistDivisions = () => { try { localStorage.setItem(DIV_STORE, JSON.stringify(divisions)); } catch { /* kept for this visit */ } };
+  persistDivisions();
+
+  const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  function renderDivisions() {
+    const words = fold($('coaSearch').value).split(/\s+/).filter(Boolean);
+    // each search word must start a word ("rent" finds "Rent & Lease", not "Other Current Assets")
+    const has = (hay) => { const h = ` ${fold(hay).replace(/[^\p{L}\p{N}]+/gu, ' ')}`; return words.every((w) => h.includes(` ${w.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`)); };
+    const box = $('divisions');
+    const shown = [];
+    for (const d of divisions) {
+      // A division whose name matches shows its whole chart; otherwise only the matching accounts.
+      const accounts = !words.length || has(d.name) ? d.accounts
+        : d.accounts.filter((a) => has(`${d.name} ${a.number} ${a.name} ${a.type} ${a.detail}`));
+      if (!accounts.length) continue;
+      const sec = el('section', 'division');
+      sec.setAttribute('aria-label', d.name);
+      const h = el('h2', null, d.name);
+      h.append(el('small', null, `${d.accounts.length} accounts`));
+      const t = el('table', 'coa');
+      const head = el('tr');
+      head.append(el('th', null, 'Number'), el('th', null, 'Account'), el('th', null, 'Detail type'));
+      const thead = el('thead'); thead.append(head);
+      const body = el('tbody');
+      let lastType = null;
+      for (const a of sortAccounts(accounts)) {
+        if (a.type !== lastType) {
+          lastType = a.type;
+          const tr = el('tr', 'type'); const td = el('td', null, a.type); td.colSpan = 3; tr.append(td); body.append(tr);
+        }
+        const tr = el('tr');
+        tr.append(el('td', 'num', a.number || ''), el('td', null, a.name), el('td', 'detail', a.detail || ''));
+        body.append(tr);
+      }
+      t.append(thead, body);
+      sec.append(h, t);
+      shown.push(sec);
+    }
+    box.replaceChildren(...shown);
+    $('noDivisions').hidden = !!divisions.length;
+    $('coaNoMatch').hidden = !divisions.length || !!shown.length;
+  }
+  $('coaSearch').addEventListener('input', renderDivisions);
+
+  // Add Division: name it; it starts with the generic chart of accounts.
+  const divisionDialog = $('divisionDialog');
+  function openDivisionDialog() {
+    $('divisionName').value = ''; $('divisionErr').textContent = '';
+    divisionDialog.hidden = false;
+    $('divisionName').focus();
+  }
+  function closeDivisionDialog() { divisionDialog.hidden = true; $('addDivision').focus(); }
+  $('addDivision').addEventListener('click', openDivisionDialog);
+  $('divisionCancel').addEventListener('click', closeDivisionDialog);
+  divisionDialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeDivisionDialog(); } });
+  $('divisionName').addEventListener('input', () => { $('divisionErr').textContent = ''; });
+  $('divisionForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('divisionName').value.replace(/\s+/g, ' ').trim();
+    if (!name) { $('divisionErr').textContent = 'Give the division a name.'; return; }
+    if (divisions.some((d) => fold(d.name) === fold(name))) { $('divisionErr').textContent = 'There is already a division with this name.'; return; }
+    const d = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, accounts: genericChart() };
+    divisions.push(d);
+    persistDivisions();
+    $('coaSearch').value = '';
+    renderDivisions();
+    closeDivisionDialog();
+    document.querySelector(`#divisions section[aria-label="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+  renderDivisions();
+
+  // ---------------------------------------------------------------- pages
+  // The navigation pane switches pages with the address's #name.
+  const PAGES = { 'projected-trends': 'Projected Trends', 'chart-of-accounts': 'Chart of Accounts' };
+  function showPage() {
+    const id = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'projected-trends';
+    if (id !== 'projected-trends' && current) {             // leaving the trends page closes the Trend Builder
+      if (isDirty()) {                                     // ask first; stay on the trend until answered
+        history.replaceState(null, '', '#projected-trends');
+        leave(() => { closePane(); location.hash = id; });
+        return;
+      }
+      closePane();
+    }
+    for (const p of Object.keys(PAGES)) $(`page-${p}`).hidden = p !== id;
+    document.querySelectorAll('.nav a').forEach((a) => {
+      if (a.dataset.page === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    document.title = PAGES[id];
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', showPage);
+  showPage();
   draw(null);
 </script>
 </body>

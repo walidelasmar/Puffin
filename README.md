@@ -4,12 +4,16 @@ A web app for projecting and monitoring flows over time: money, but also any qua
 
 ## Trends
 
-A navigation pane on the left (`#6A17E8`) holds the app's pages; for now there is one, **Projected Trends**, which lists the trends you have built, in a table: **Name**, **Division** and **Account** (placeholders for now), and **Description**. The search bar above the table filters the list as you type (by name or description). Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
+A navigation pane on the left (`#6A17E8`) holds the app's pages: **Projected Trends** and **Chart of Accounts**. **Projected Trends** lists the trends you have built, in a table: **Name**, **Division** and **Account** (placeholders for now), and **Description**. The search bar above the table filters the list as you type (by name or description). Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
 
 A trend opens in the **Trend Builder**, a pane that slides in from the right over the page, which greys out behind it. Next to the trend's name:
 
 - **Undo** (curved arrow) is grey until you change the name or the description. Clicking it puts both back as they were when you opened the trend.
 - **Close** (×) closes the pane straight away if nothing changed. If something changed, it asks "Save changes to *name*?" with **Cancel**, **Don't save** and **Save**. Opening another trend while there are changes asks the same.
+
+## Chart of Accounts
+
+The second page in the navigation pane lists every division of the business with its chart of accounts, in the QuickBooks Online structure: accounts grouped by QBO account type (Bank, Accounts receivable, Other Current Assets, … Expenses, Other Income, Other Expense), each with a number, a name and a QBO detail type. The search bar filters divisions and accounts as you type; **Add Division** adds a division, which starts with the generic chart. The app starts with two divisions, **Puffin New York** and **Puffin San Francisco**, each with the generic chart (`src/accounts.js`). Divisions are kept in this browser for now (localStorage).
 
 ## Describe a flow in your own words
 
