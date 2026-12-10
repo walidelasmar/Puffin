@@ -162,7 +162,7 @@
     background:none; border:0; border-radius:6px; padding:9px 10px; cursor:pointer; }
   .menu button:hover, .menu button:focus-visible { background:var(--lavender-wash); outline:none; }
   .menu button .tick { width:16px; flex:none; color:var(--division); font-weight:700; }
-  .menu button[aria-selected="true"] { font-weight:600; }
+  .menu button[aria-selected="true"] { font-weight:600; background:var(--lavender-wash); }
   .menu .none { padding:9px 10px; font-size:14px; color:var(--muted); }
   .cap.error { background:var(--error); }
   .cap.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--navy); cursor:text; }
@@ -345,7 +345,7 @@
   import { formatQuantity } from './src/definition.js';
   import { previewFlows } from './src/schedule.js';
   import { interpret } from './src/interpret.js';
-  import { findSpans, isRecognized, locateSpans, widenValues, findNames, isName, withNames } from './src/indicators.js';
+  import { findSpans, isRecognized, locateSpans, widenValues, isName } from './src/indicators.js';
   import { applyEdit, pin, compose, toHTML, numberRange, inNumber } from './src/capsules.js';
   import { ACCOUNT_TYPES, defaultDivisions, sortAccounts, nextNumber } from './src/accounts.js';
   import { parseCsv, accountsFromRows } from './src/qbo-import.js';
@@ -398,12 +398,12 @@
   }
 
   // ---------------------------------------------------------------- spans
-  // Division names (from the Chart of Accounts) typed in the text become division capsules.
+  // Division names come from the Chart of Accounts. A division is declared with "d/"
+  // (see the division dropdown below): its capsule is pinned, not detected.
   const divisionNames = () => { try { return divisions.map((d) => d.name); } catch { return []; } };   // divisions load further down
   function autoSpans() {
     const r = results.get(text);
-    const spans = r && r.spans ? widenValues(text, locateSpans(text, r.spans)) : findSpans(text);
-    return withNames(spans, findNames(text, divisionNames()));
+    return r && r.spans ? widenValues(text, locateSpans(text, r.spans)) : findSpans(text);
   }
   function capsuleOk(c) {
     const t = text.slice(c.start, c.end);
@@ -437,6 +437,7 @@
     for (const id of res.edited) scheduleCheck(id);
     draw(sel);
     scheduleAsk();
+    checkSlash();
   }
 
   function scheduleCheck(id) {
@@ -465,6 +466,7 @@
   editor.addEventListener('paste', (e) => { e.preventDefault(); insertText((e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n')); });
   editor.addEventListener('drop', (e) => e.preventDefault());
   editor.addEventListener('keydown', (e) => {
+    if (slashKey(e)) { e.preventDefault(); return; }
     if (e.key === 'Enter') { e.preventDefault(); insertText('\n'); return; }
     const mod = e.metaKey || e.ctrlKey;
     if ((e.key === 'Backspace' || e.key === 'Delete') && !mod && !e.altKey && !composing && deleteOne(e.key === 'Backspace')) e.preventDefault();
@@ -519,49 +521,94 @@
   });
 
   // ---------------------------------------------------------------- division dropdown
-  // Clicking a division capsule opens the list of divisions; picking one replaces the name.
+  // Typing "d/" declares a division: a dropdown of the divisions opens at the caret, and
+  // the letters typed after "d/" narrow it ("d/san"). Arrow keys move, Enter or Tab picks,
+  // Escape closes and leaves the text as typed. The picked name replaces "d/…" and goes in
+  // a division capsule. Clicking a division capsule opens the same list to switch.
   const divMenu = $('divMenu');
-  let menuFor = null;                     // { start, end } of the capsule the menu belongs to
-  function openDivMenu(c, span) {
-    if (activeId) leaveCapsule();
-    menuFor = { start: c.start, end: c.end };
-    const now = text.slice(c.start, c.end);
-    const names = divisionNames();
+  let menu = null;          // { mode: 'slash' | 'capsule', start, end, items: [names], pick }
+  let slashDismissed = -1;  // where the "d/" sits that Escape closed, so it doesn't reopen
+  const SLASH = /(?:^|[^\p{L}\p{N}])([dD]\/)([^\n/]{0,40})$/u;
+
+  function divisionCapsule(start, end) {
+    return { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, start, end, kind: 'division', status: 'ok', edited: false, prefix: 0, suffix: 0 };
+  }
+
+  function placeMenu(rect) {
+    divMenu.hidden = false;
+    const h = divMenu.offsetHeight, w = divMenu.offsetWidth;
+    divMenu.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - w - 8))}px`;
+    divMenu.style.top = `${rect.bottom + 6 + h > innerHeight - 8 ? Math.max(8, rect.top - 6 - h) : rect.bottom + 6}px`;
+  }
+
+  function fillMenu(names, current, emptyText) {
     divMenu.replaceChildren();
-    if (!names.length) divMenu.append(el('div', 'none', 'No divisions yet. Add them in the Chart of Accounts.'));
-    for (const name of names) {
+    if (!names.length) divMenu.append(el('div', 'none', emptyText));
+    names.forEach((name, i) => {
       const b = el('button');
       b.type = 'button';
       b.setAttribute('role', 'option');
-      const on = isName(now, [name]);
-      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = -1;
+      const on = current != null && isName(current, [name]);
+      b.setAttribute('aria-selected', String(menu.mode === 'slash' ? i === menu.pick : on));
       b.append(el('span', 'tick', on ? '✓' : ''), el('span', null, name));
+      b.addEventListener('pointerdown', (e) => e.preventDefault());     // keep the caret in the text
       b.addEventListener('click', () => chooseDivision(name));
       divMenu.append(b);
-    }
-    divMenu.hidden = false;
-    const r = span.getBoundingClientRect();
-    const h = divMenu.offsetHeight, w = divMenu.offsetWidth;
-    divMenu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
-    divMenu.style.top = `${r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6}px`;
-    (divMenu.querySelector('[aria-selected="true"]') || divMenu.querySelector('button'))?.focus();
+    });
   }
+
+  // Click on a division capsule: list every division, focus in the list.
+  function openDivMenu(c, span) {
+    if (activeId) leaveCapsule();
+    menu = { mode: 'capsule', start: c.start, end: c.end, items: divisionNames(), pick: 0 };
+    fillMenu(menu.items, text.slice(c.start, c.end), 'No divisions yet. Add them in the Chart of Accounts.');
+    placeMenu(span.getBoundingClientRect());
+    (divMenu.querySelector('.tick:not(:empty)')?.parentElement || divMenu.querySelector('button'))?.focus();
+  }
+
+  // After every edit: is the caret right after "d/…"? Then show (or narrow) the list.
+  function checkSlash() {
+    if (menu && menu.mode === 'capsule') return;
+    if (slashDismissed >= 0 && text.slice(slashDismissed, slashDismissed + 2).toLowerCase() !== 'd/') slashDismissed = -1;   // that "d/" is gone
+    const s = getSel();
+    const m = s && s.anchor === s.focus && document.activeElement === editor ? text.slice(0, s.focus).match(SLASH) : null;
+    const start = m ? s.focus - m[1].length - m[2].length : -1;
+    if (!m || start === slashDismissed || pinned.some((p) => p.kind === 'division' && start < p.end && p.start < s.focus)) { hideMenu(); return; }
+    const q = fold(m[2]);
+    const all = divisionNames();
+    const items = q ? all.filter((n) => fold(n).includes(q)) : all;
+    if (q && !items.length) { hideMenu(); return; }                       // nothing matches: it was just text
+    const pick = menu && menu.mode === 'slash' && menu.start === start ? Math.min(menu.pick, Math.max(0, items.length - 1)) : 0;
+    menu = { mode: 'slash', start, end: s.focus, items, pick };
+    fillMenu(items, null, 'No divisions yet. Add them in the Chart of Accounts.');
+    const r = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
+    placeMenu(r && (r.width || r.height) ? r : editor.getBoundingClientRect());
+  }
+
+  function hideMenu() { divMenu.hidden = true; menu = null; }
   function closeDivMenu(refocus = true) {
-    if (divMenu.hidden) return;
-    divMenu.hidden = true;
-    const at = menuFor; menuFor = null;
-    if (refocus && at) { editor.focus(); setSel({ anchor: at.end, focus: at.end }); }
+    if (!menu) { divMenu.hidden = true; return; }
+    const at = menu;
+    if (at.mode === 'slash') slashDismissed = at.start;
+    hideMenu();
+    if (refocus) { editor.focus(); setSel({ anchor: at.end, focus: at.end }); }
   }
+
   function chooseDivision(name) {
-    const at = menuFor;
-    divMenu.hidden = true; menuFor = null;
+    const at = menu;
+    hideMenu();
     editor.focus();
     if (!at) return;
-    if (text.slice(at.start, at.end) === name) { setSel({ anchor: at.end, focus: at.end }); return; }
-    pinned = pinned.filter((p) => !(p.start < at.end && at.start < p.end));
     const end = at.start + name.length;
+    if (at.mode === 'capsule' && text.slice(at.start, at.end) === name) { setSel({ anchor: at.end, focus: at.end }); return; }
+    pinned = pinned.filter((p) => !(p.start < at.end && at.start < p.end));
     commit(text.slice(0, at.start) + name + text.slice(at.end), { anchor: end, focus: end });
+    pinned = [...pinned.filter((p) => !(p.start < end && at.start < p.end)), divisionCapsule(at.start, end)];
+    draw({ anchor: end, focus: end });
   }
+
+  // Keys in the list (after a click on a capsule) ...
   divMenu.addEventListener('keydown', (e) => {
     const items = [...divMenu.querySelectorAll('button')];
     const i = items.indexOf(document.activeElement);
@@ -571,9 +618,22 @@
     else if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); }
     else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeDivMenu(); }
   });
+  // ... and in the text while "d/" is open (the caret stays in the text).
+  function slashKey(e) {
+    if (!menu || menu.mode !== 'slash') return false;
+    const n = menu.items.length;
+    if (e.key === 'ArrowDown' && n) { menu.pick = (menu.pick + 1) % n; }
+    else if (e.key === 'ArrowUp' && n) { menu.pick = (menu.pick - 1 + n) % n; }
+    else if ((e.key === 'Enter' || e.key === 'Tab') && n) { chooseDivision(menu.items[menu.pick]); return true; }
+    else if (e.key === 'Escape') { closeDivMenu(false); return true; }
+    else return false;
+    [...divMenu.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-selected', String(i === menu.pick)));
+    divMenu.querySelectorAll('button')[menu.pick]?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   document.addEventListener('pointerdown', (e) => { if (!divMenu.hidden && !divMenu.contains(e.target)) closeDivMenu(false); }, true);
-  $('pane').addEventListener('scroll', () => closeDivMenu(false));
-  window.addEventListener('resize', () => closeDivMenu(false));
+  $('pane').addEventListener('scroll', () => { if (menu) closeDivMenu(false); });
+  window.addEventListener('resize', () => { if (menu) closeDivMenu(false); });
 
   function leaveCapsule() {
     const c = pinned.find((x) => x.id === activeId);
@@ -823,8 +883,11 @@
     $('noMatch').hidden = !trends.length || !!shown.length;
   }
 
+  // Division capsules declared in the text, saved with the trend.
+  const declared = () => pinned.filter((p) => p.kind === 'division').map((p) => ({ start: p.start, end: p.end }));
+  const sameSpans = (a = [], b = []) => JSON.stringify(a) === JSON.stringify(b);
   function isDirty() {
-    return !!current && (nameNow() !== current.name || text !== current.description);
+    return !!current && (nameNow() !== current.name || text !== current.description || !sameSpans(declared(), current.divisions));
   }
   function updateDirty() {
     $('undoBtn').disabled = !isDirty();
@@ -836,14 +899,17 @@
     checkTimers.clear();
     title.textContent = t.name;
     text = t.description;
-    pinned = []; activeId = null;
+    activeId = null;
+    pinned = (t.divisions || []).filter((d) => d.start >= 0 && d.end <= text.length && d.start < d.end)
+      .map((d) => divisionCapsule(d.start, d.end));
+    for (const c of pinned) c.status = capsuleOk(c) ? 'ok' : 'error';     // a renamed or deleted division shows pink
     undo.length = 0; redo.length = 0;
     draw(null);
     scheduleAsk();
   }
 
   function openTrend(t) {
-    current = t ? { id: t.id, name: t.name, description: t.description, isNew: false } : { id: newId(), name: '', description: '', isNew: true };
+    current = t ? { id: t.id, name: t.name, description: t.description, divisions: t.divisions || [], isNew: false } : { id: newId(), name: '', description: '', divisions: [], isNew: true };
     load(current);
     clearTimeout(hideTimer);
     $('pane').hidden = false; $('scrim').hidden = false;
@@ -867,7 +933,7 @@
   }
 
   function save() {
-    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text };
+    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared() };
     const i = trends.findIndex((x) => x.id === t.id);
     if (i >= 0) trends[i] = t; else trends.push(t);
     persist();
@@ -921,7 +987,7 @@
   const persistDivisions = () => { try { localStorage.setItem(DIV_STORE, JSON.stringify(divisions)); } catch { /* kept for this visit */ } };
   persistDivisions();
 
-  const fold = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const tidy = (x) => String(x || '').replace(/\s+/g, ' ').trim();
   const divById = (id) => divisions.find((d) => d.id === id);
   const svg = (paths, stroke = '#1E266D') => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;

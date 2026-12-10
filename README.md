@@ -35,7 +35,7 @@ The trend's name is editable, and the cursor starts there when a trend opens (Ta
 
 Under the text box, five labels each have a pictogram: **Timing** (a clock), **Value** (a weight), **Division** (a house, `#FF8F6C`), **Account** (a credit card) and **Dependency** (two dots joined by an arrow). A label and its pictogram turn from grey to their colour when the text contains them; Account and Dependency are not used yet.
 
-The name of a division from the Chart of Accounts, typed anywhere in the text (any case), goes in a coral capsule (`#FF8F6C`) and turns **Division** on. Clicking it opens a dropdown with every division (the current one ticked); picking one replaces the name (Ctrl/Cmd+Z undoes it). Arrow keys, Enter and Escape work in the dropdown. Once timing and value are both there, a bar chart (time across, one bar per date; hover a bar for its date and value) and a table of dates and values appear and update as you type:
+To declare a division, type **d/**: a dropdown of the divisions from the Chart of Accounts opens at the cursor, and the letters typed after it narrow the list (`d/san`). Arrow keys move, Enter or Tab (or a click) picks, Escape closes and leaves the text as typed. The chosen name replaces `d/…` and goes in a coral capsule (`#FF8F6C`) that turns **Division** on; it is saved with the trend. Division names typed without **d/** stay plain text. Clicking a division capsule opens the list to switch to another division (Ctrl/Cmd+Z undoes it); Backspace right after it turns it back into plain text. A saved capsule whose division was renamed or deleted shows pink.
 
 | Date | Value |
 |---|---|
