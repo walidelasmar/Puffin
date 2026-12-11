@@ -35,7 +35,12 @@ The trend's name is editable, and the cursor starts there when a trend opens (Ta
 
 Under the text box, five labels each have a pictogram: **Timing** (a clock), **Value** (a weight), **Division** (a house, `#FF8F6C`), **Account** (a credit card) and **Dependency** (two dots joined by an arrow). A label and its pictogram turn from grey to their colour when the text contains them; Account and Dependency are not used yet.
 
-To declare a division, type **d/**: a dropdown of the divisions from the Chart of Accounts opens at the cursor, and the letters typed after it narrow the list (`d/san`). Arrow keys move, Enter or Tab (or a click) picks, Escape closes and leaves the text as typed. The chosen name replaces `d/…` and goes in a coral capsule (`#FF8F6C`) that turns **Division** on; it is saved with the trend. Division names typed without **d/** stay plain text. Clicking a division capsule opens the list to switch to another division (Ctrl/Cmd+Z undoes it); Backspace right after it turns it back into plain text. A saved capsule whose division was renamed or deleted shows pink.
+To point a trend at the Chart of Accounts, type **/**:
+
+- **/** at the start of the text or of a word opens the **divisions**. The pick replaces the `/` and goes in a coral capsule (`#FF8F6C`), which turns **Division** on.
+- **/** right after a division capsule opens that division's **categories** (the QBO account types); **/** right after a category capsule opens the **accounts** ("classes") of that category in that division. Each pick goes in a capsule of the same colour, and the `/` between them stays: `Puffin New York/Expenses/Rent & Lease`.
+- Letters typed after a `/` narrow the list (`/new`); arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
+- Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it). Backspace right after one turns it back into plain text. They are saved with the trend; one whose division, category or account no longer exists in the Chart of Accounts (or no longer fits the one before it) shows pink.
 
 | Date | Value |
 |---|---|
