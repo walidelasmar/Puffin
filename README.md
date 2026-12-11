@@ -35,12 +35,16 @@ The trend's name is editable, and the cursor starts there when a trend opens (Ta
 
 Under the text box, five labels each have a pictogram: **Timing** (a clock), **Value** (a weight), **Division** (a house, `#FF8F6C`), **Account** (a credit card) and **Dependency** (two dots joined by an arrow). A label and its pictogram turn from grey to their colour when the text contains them; Account and Dependency are not used yet.
 
-To point a trend at the Chart of Accounts, type **/**:
+To classify a trend against the Chart of Accounts, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
 
-- **/** at the start of the text or of a word opens the **divisions**. The pick replaces the `/` and goes in a coral capsule (`#FF8F6C`), which turns **Division** on.
-- **/** right after a division capsule opens that division's **categories** (the QBO account types); **/** right after a category capsule opens the **accounts** ("classes") of that category in that division. Each pick goes in a capsule of the same colour, and the `/` between them stays: `Puffin New York/Expenses/Rent & Lease`.
-- Letters typed after a `/` narrow the list (`/new`); arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
-- Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it). Backspace right after one turns it back into plain text. They are saved with the trend; one whose division, category or account no longer exists in the Chart of Accounts (or no longer fits the one before it) shows pink.
+- first the **divisions**: the pick replaces the `/` and goes in a coral capsule (`#FF8F6C`), and **Division** turns on;
+- then that division's **categories** (the QBO account types), in a `#6A17E8` capsule;
+- then that category's **accounts**, in a `#6A17E8` capsule. With a division, a category and an account that fit together, **Account** turns `#6A17E8`.
+- With all three declared, **/** shows "Classification already established. Declare a dependency instead?" instead of a list.
+
+A category or an account picked right after the capsule before it keeps the `/` between them (`Puffin New York/Expenses/Rent & Lease`); picked elsewhere, it replaces the `/`. Letters typed after a `/` narrow the list; arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
+
+Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one turns it back into plain text. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Division** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Chart of Accounts.
 
 | Date | Value |
 |---|---|

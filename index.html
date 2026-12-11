@@ -15,7 +15,7 @@
     --navy:#1E266D; --navy-soft:rgba(30,38,109,.5); --violet:#6A17E8;
     --lavender:#DAC5F9; --lavender-wash:#F6F1FE; --line:#E6DDF7;
     --timing:#00E6DE; --value:#1791FF; --division:#FF8F6C; --error:#FF7F97;
-    --ink:var(--navy); --rule:#00077D; --row-line:#E9E9EE; --bar:#40CFFF; --accent:#40CFFF; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
+    --ink:var(--navy); --rule:#00077D; --classify:#6A17E8; --row-line:#E9E9EE; --bar:#40CFFF; --accent:#40CFFF; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
   }
   * { box-sizing: border-box; min-width: 0; }
   body { margin:0; font:300 17px/1.55 Avenir, "Avenir Next", "Nunito Sans", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
@@ -152,7 +152,8 @@
     -webkit-box-decoration-break:clone; box-decoration-break:clone; transition: background-color .25s; }
   .cap.timing { background:var(--timing); }
   .cap.value { background:var(--value); }
-  .cap.division, .cap.category, .cap.account { background:var(--division); }
+  .cap.division { background:var(--division); }
+  .cap.category, .cap.account { background:var(--classify); }
   .cap.division::after, .cap.category::after, .cap.account::after { content:''; display:inline-block; width:0; height:0; margin-left:6px; vertical-align:2px;
     border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #fff; }
   /* Division capsule dropdown */
@@ -175,6 +176,8 @@
   #indTiming.on { color:var(--timing); }
   #indValue.on { color:var(--value); }
   #indDivision.on { color:var(--division); }
+  #indAccount.on { color:var(--classify); }
+  .menu .warn { padding:10px 12px; font-size:14px; font-weight:600; color:var(--navy); max-width:300px; }
 
   .notice { margin:12px 2px 0; font-size:15px; color:var(--muted); }
   .notice button { font:inherit; font-size:15px; font-weight:400; letter-spacing:.03em; margin-left:8px; padding:6px 16px; border:0; background:var(--navy); color:#fff; cursor:pointer; }
@@ -424,7 +427,11 @@
     const live = capsules.filter((c) => c.status !== 'error' && text.slice(c.start, c.end).trim());
     $('indTiming').classList.toggle('on', live.some((c) => c.kind === 'timing'));
     $('indValue').classList.toggle('on', live.some((c) => c.kind === 'value'));
-    $('indDivision').classList.toggle('on', live.some((c) => c.kind === 'division'));
+    // Division: a division that is in the Chart of Accounts. Account: that division, plus a
+    // category and an account that belong to it. Anything inconsistent greys them out again.
+    const ok = (kind) => pinned.some((p) => p.kind === kind && p.status !== 'error');
+    $('indDivision').classList.toggle('on', ok('division'));
+    $('indAccount').classList.toggle('on', ok('division') && ok('category') && ok('account'));
     drawTable();
     updateDirty();
   }
@@ -539,21 +546,14 @@
   function chainCapsule(kind, start, end) {
     return { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, start, end, kind, status: 'ok', edited: false, prefix: 0, suffix: 0 };
   }
-  // The capsule one level up: right before the "/" in front of this one.
-  function parentOf(c) {
-    const up = CHAIN[CHAIN.indexOf(c.kind) - 1];
-    if (!up || text[c.start - 1] !== '/') return null;
-    return pinned.find((p) => p.kind === up && p.end === c.start - 1) || null;
-  }
-  // { division, category } that a capsule (or a "/" right after it) belongs to.
-  function contextOf(c) {
-    const out = { division: null, category: null };
-    for (let x = c; x; x = parentOf(x)) {
-      const t = text.slice(x.start, x.end);
-      if (x.kind === 'division') out.division = divisionNamed(t);
-      if (x.kind === 'category') out.category = ACCOUNT_TYPES.find((ty) => isName(t, [ty])) || null;
-    }
-    return out;
+  // The trend's classification: its division, category and account capsules (the first of
+  // each kind). Each level only makes sense under the one before it.
+  const declaredOf = (kind) => pinned.filter((p) => p.kind === kind).sort((x, y) => x.start - y.start)[0] || null;
+  function classification() {
+    const d = declaredOf('division'), c = declaredOf('category');
+    const division = d ? divisionNamed(text.slice(d.start, d.end)) : null;
+    const category = division && c ? ACCOUNT_TYPES.find((ty) => isName(text.slice(c.start, c.end), [ty])) || null : null;
+    return { division, category };
   }
   function optionsFor(level, ctx) {
     if (level === 'division') return divisionNames();
@@ -563,20 +563,17 @@
   }
   const EMPTY = {
     division: 'No divisions yet. Add them in the Chart of Accounts.',
-    category: 'This division is not in the Chart of Accounts.',
+    category: 'Pick a division from the Chart of Accounts first.',
     account: 'No accounts in this category yet. Add them in the Chart of Accounts.',
   };
   function chainOk(c) {
     const t = text.slice(c.start, c.end);
     if (c.kind === 'division') return !!divisionNamed(t);
-    const up = parentOf(c);
-    if (!up || !chainOk(up)) return false;
-    return optionsFor(c.kind, contextOf(up)).some((n) => isName(t, [n]));
+    return optionsFor(c.kind, classification()).some((n) => isName(t, [n]));
   }
   function refreshChain() {
     for (const p of pinned) if (CHAIN.includes(p.kind)) p.status = chainOk(p) ? 'ok' : 'error';
   }
-
   function placeMenu(rect) {
     divMenu.hidden = false;
     const h = divMenu.offsetHeight, w = divMenu.offsetWidth;
@@ -604,15 +601,17 @@
   // Click on a chain capsule: list its level again, focus in the list.
   function openDivMenu(c, span) {
     if (activeId) leaveCapsule();
-    const up = parentOf(c);
-    menu = { mode: 'capsule', level: c.kind, start: c.start, end: c.end, items: optionsFor(c.kind, up ? contextOf(up) : {}), pick: 0 };
+    menu = { mode: 'capsule', level: c.kind, start: c.start, end: c.end, items: optionsFor(c.kind, classification()), pick: 0 };
     fillMenu(text.slice(c.start, c.end));
     placeMenu(span.getBoundingClientRect());
     (divMenu.querySelector('.tick:not(:empty)')?.parentElement || divMenu.querySelector('button'))?.focus();
   }
 
-  // After every edit: is the caret right after "/…" that starts a division, or follows a
-  // division or a category capsule? Then show (or narrow) the right list.
+  // After every edit: is the caret right after a "/" (at the start of a word, or right after
+  // one of these capsules)? It opens the next level the trend hasn't declared yet: the
+  // divisions, then that division's categories, then that category's accounts. With all
+  // three declared, it warns instead. A category or an account typed right after the
+  // capsule before it keeps the "/" between them; elsewhere the pick replaces the "/".
   function checkSlash() {
     if (menu && menu.mode === 'capsule') return;
     if (slashDismissed >= 0 && text[slashDismissed] !== '/') slashDismissed = -1;   // that "/" is gone
@@ -620,20 +619,26 @@
     const m = s && s.anchor === s.focus && document.activeElement === editor ? text.slice(0, s.focus).match(SLASH) : null;
     if (!m) { hideMenu(); return; }
     const k = s.focus - m[0].length;                                 // where the "/" is
-    const inCapsule = pinned.some((p) => CHAIN.includes(p.kind) && k < p.end && p.start < s.focus);
-    let level = null, ctx = {};
-    const before = pinned.find((p) => CHAIN.includes(p.kind) && p.end === k);
-    if (before && before.kind !== 'account') { level = CHAIN[CHAIN.indexOf(before.kind) + 1]; ctx = contextOf(before); }
-    else if (!before && (k === 0 || /\s/.test(text[k - 1]))) level = 'division';
-    if (!level || inCapsule || k === slashDismissed) { hideMenu(); return; }
-    const q = fold(m[1]);
-    const all = optionsFor(level, ctx);
-    const items = q ? all.filter((n) => fold(n).includes(q)) : all;
-    if (q && !items.length) { hideMenu(); return; }                  // nothing matches: it was just text
-    const pick = menu && menu.mode === 'slash' && menu.slash === k ? Math.min(menu.pick, Math.max(0, items.length - 1)) : 0;
-    // a division replaces the "/" too; a category or an account keeps the "/" before it
-    menu = { mode: 'slash', level, slash: k, start: level === 'division' ? k : k + 1, end: s.focus, items, pick };
-    fillMenu(null);
+    const chained = pinned.filter((p) => CHAIN.includes(p.kind));
+    const after = chained.find((p) => p.end === k);
+    const atWord = k === 0 || /\s/.test(text[k - 1]);
+    if ((!after && !atWord) || chained.some((p) => k < p.end && p.start < s.focus) || k === slashDismissed) { hideMenu(); return; }
+    const level = CHAIN.find((kind) => !declaredOf(kind));
+    if (!level) {                                                    // division, category and account all declared
+      if (m[1]) { hideMenu(); return; }
+      menu = { mode: 'warn', level: null, slash: k, start: k, end: s.focus, items: [], pick: 0 };
+      divMenu.replaceChildren(el('div', 'warn', 'Classification already established. Declare a dependency instead?'));
+      divMenu.setAttribute('aria-label', 'Classification');
+    } else {
+      const q = fold(m[1]);
+      const all = optionsFor(level, classification());
+      const items = q ? all.filter((n) => fold(n).includes(q)) : all;
+      if (q && !items.length) { hideMenu(); return; }                // nothing matches: it was just text
+      const pick = menu && menu.mode === 'slash' && menu.slash === k ? Math.min(menu.pick, Math.max(0, items.length - 1)) : 0;
+      const keepSlash = level !== 'division' && after && CHAIN.indexOf(after.kind) === CHAIN.indexOf(level) - 1;
+      menu = { mode: 'slash', level, slash: k, start: keepSlash ? k + 1 : k, end: s.focus, items, pick };
+      fillMenu(null);
+    }
     const r = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
     placeMenu(r && (r.width || r.height) ? r : editor.getBoundingClientRect());
   }
@@ -642,7 +647,7 @@
   function closeDivMenu(refocus = true) {
     if (!menu) { divMenu.hidden = true; return; }
     const at = menu;
-    if (at.mode === 'slash') slashDismissed = at.slash;
+    if (at.mode === 'slash' || at.mode === 'warn') slashDismissed = at.slash;
     hideMenu();
     if (refocus) { editor.focus(); setSel({ anchor: at.end, focus: at.end }); }
   }
@@ -672,6 +677,7 @@
   });
   // ... and in the text while a "/" list is open (the caret stays in the text).
   function slashKey(e) {
+    if (menu && menu.mode === 'warn') { if (e.key === 'Escape') { closeDivMenu(false); return true; } return false; }
     if (!menu || menu.mode !== 'slash') return false;
     const n = menu.items.length;
     if (e.key === 'ArrowDown' && n) { menu.pick = (menu.pick + 1) % n; }
