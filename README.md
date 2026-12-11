@@ -40,7 +40,7 @@ To classify a trend against the Chart of Accounts, type **/** (at the start of a
 - first the **divisions**: the pick replaces the `/` and goes in a coral capsule (`#FF8F6C`), and **Division** turns on;
 - then that division's **categories** (the QBO account types), in a `#6A17E8` capsule;
 - then that category's **accounts**, in a `#6A17E8` capsule. With a division, a category and an account that fit together, **Account** turns `#6A17E8`.
-- With all three declared, **/** shows "Classification already established. Declare a dependency instead?" instead of a list.
+- With all three declared, **/** shows "Classification already established. Create a dependency instead?" with **Cancel** (keeps the `/`; Escape) and **Yes** (turns the `/` into `d/`; Enter) instead of a list.
 
 A category or an account picked right after the capsule before it keeps the `/` between them (`Puffin New York/Expenses/Rent & Lease`); picked elsewhere, it replaces the `/`. Letters typed after a `/` narrow the list; arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
 

@@ -177,7 +177,11 @@
   #indValue.on { color:var(--value); }
   #indDivision.on { color:var(--division); }
   #indAccount.on { color:var(--classify); }
-  .menu .warn { padding:10px 12px; font-size:14px; font-weight:600; color:var(--navy); max-width:300px; }
+  .menu .warn { padding:10px 12px 6px; font-size:14px; font-weight:600; color:var(--navy); max-width:300px; }
+  .menu .warn-row { display:flex; justify-content:flex-end; gap:8px; padding:6px 6px 4px; }
+  .menu .warn-row button { width:auto; display:inline-flex; justify-content:center; font-size:14px; font-weight:600; padding:7px 14px; border-radius:7px; }
+  .menu .warn-row .yes { background:var(--violet); color:#fff; }
+  .menu .warn-row .yes:hover, .menu .warn-row .yes:focus-visible { background:#5810C9; }
 
   .notice { margin:12px 2px 0; font-size:15px; color:var(--muted); }
   .notice button { font:inherit; font-size:15px; font-weight:400; letter-spacing:.03em; margin-left:8px; padding:6px 16px; border:0; background:var(--navy); color:#fff; cursor:pointer; }
@@ -627,7 +631,13 @@
     if (!level) {                                                    // division, category and account all declared
       if (m[1]) { hideMenu(); return; }
       menu = { mode: 'warn', level: null, slash: k, start: k, end: s.focus, items: [], pick: 0 };
-      divMenu.replaceChildren(el('div', 'warn', 'Classification already established. Declare a dependency instead?'));
+      const row = el('div', 'warn-row');
+      const no = el('button', null, 'Cancel'), yes = el('button', 'yes', 'Yes');
+      for (const b of [no, yes]) { b.type = 'button'; b.addEventListener('pointerdown', (e) => e.preventDefault()); }   // keep the caret in the text
+      no.addEventListener('click', () => closeDivMenu());
+      yes.addEventListener('click', toDependency);
+      row.append(no, yes);
+      divMenu.replaceChildren(el('div', 'warn', 'Classification already established. Create a dependency instead?'), row);
       divMenu.setAttribute('aria-label', 'Classification');
     } else {
       const q = fold(m[1]);
@@ -641,6 +651,15 @@
     }
     const r = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
     placeMenu(r && (r.width || r.height) ? r : editor.getBoundingClientRect());
+  }
+
+  // "Yes" on the warning: the "/" becomes "d/", where a dependency will be declared.
+  function toDependency() {
+    const at = menu;
+    hideMenu();
+    editor.focus();
+    if (!at || text[at.slash] !== '/') return;
+    commit(`${text.slice(0, at.slash)}d/${text.slice(at.slash + 1)}`, { anchor: at.slash + 2, focus: at.slash + 2 });
   }
 
   function hideMenu() { divMenu.hidden = true; menu = null; }
@@ -677,7 +696,11 @@
   });
   // ... and in the text while a "/" list is open (the caret stays in the text).
   function slashKey(e) {
-    if (menu && menu.mode === 'warn') { if (e.key === 'Escape') { closeDivMenu(false); return true; } return false; }
+    if (menu && menu.mode === 'warn') {                              // Enter = Yes, Escape = Cancel
+      if (e.key === 'Escape') { closeDivMenu(false); return true; }
+      if (e.key === 'Enter') { toDependency(); return true; }
+      return false;
+    }
     if (!menu || menu.mode !== 'slash') return false;
     const n = menu.items.length;
     if (e.key === 'ArrowDown' && n) { menu.pick = (menu.pick + 1) % n; }
