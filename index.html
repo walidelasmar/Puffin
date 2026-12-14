@@ -104,6 +104,11 @@
   #trendTable .tbd { color:var(--muted-foreground); }
   #trendTable tbody tr:focus-visible { outline:none; box-shadow:inset 0 0 0 2px var(--ring); }
   /* Status: the six pictograms, grey or lit, as under the Trend Builder's text box */
+  #trendTable td.act, #trendTable th.act { width:80px; padding-left:0; text-align:right; white-space:nowrap; }
+  #trendTable td.act .mini + .mini { margin-left:4px; }
+  .mini.copy { border:0; background:none; }
+  .div-head [data-tip]:hover::after, .div-head [data-tip]:focus-visible::after { bottom:auto; top:calc(100% + 6px); }   /* below: the card's edge would cut it
+  .mini.copy:hover { background:var(--accent); color:var(--accent-foreground); }
   .sig-grid { display:grid; grid-template-columns:repeat(3, 16px); gap:5px 8px; color:var(--unlit); }
   .sig-grid svg { width:16px; height:16px; display:block; }
   .sig-grid .on-Home { color:var(--home); } .sig-grid .on-Account { color:var(--account); } .sig-grid .on-Dependency { color:var(--dependency); }
@@ -115,6 +120,7 @@
   .pane { position:fixed; top:0; right:0; bottom:0; width:min(672px, 100vw); background:var(--background); overflow-y:auto; z-index:3;
     border-left:1px solid var(--border); box-shadow:var(--shadow-lg); padding:24px; transform:translateX(100%); transition:transform .5s cubic-bezier(.22,.8,.3,1); }
   .pane.in { transform:none; }
+  .pane:focus { outline:none; }
   .builder-head { display:flex; align-items:flex-start; gap:12px; margin:0 0 16px; }
   .builder-head #title { flex:1; }
   .actions { display:flex; gap:4px; }
@@ -293,7 +299,7 @@
   </div>
   <div class="table-scroll">
   <table id="trendTable">
-    <thead><tr><th>Name</th><th class="div"><span class="hd" data-icon="Home">Division</span></th><th class="cat"><span class="hd" data-icon="Category">Category</span></th><th class="acc"><span class="hd" data-icon="Account">Account</span></th><th class="sig">Status</th><th>Description</th></tr></thead>
+    <thead><tr><th>Name</th><th class="div"><span class="hd" data-icon="Home">Division</span></th><th class="cat"><span class="hd" data-icon="Category">Category</span></th><th class="acc"><span class="hd" data-icon="Account">Account</span></th><th class="sig">Status</th><th>Description</th><th class="act" aria-label="Actions"></th></tr></thead>
     <tbody></tbody>
   </table>
   </div>
@@ -316,7 +322,7 @@
 </main>
 
 <div id="scrim" class="scrim" hidden></div>
-<aside id="pane" class="pane" role="dialog" aria-label="Trend Builder" hidden>
+<aside id="pane" class="pane" role="dialog" aria-label="Trend Builder" tabindex="-1" hidden>
 
   <div class="builder-head">
     <h2 id="title" contenteditable="true" spellcheck="false" aria-label="Trend name" data-placeholder="Untitled trend"></h2>
@@ -1136,6 +1142,28 @@
     requestAnimationFrame(() => getSelection().selectAllChildren(title));
   });
 
+  // Icons for the Duplicate and Delete buttons of trends and divisions
+  const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+  const ICON_BIN = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  const escAttr = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // The name of a copy: the next free number in brackets, as most apps do it.
+  // "NY rent" -> "NY rent (2)"; "NY rent (2)" -> "NY rent (3)"; skips numbers already taken.
+  function copyName(name, taken) {
+    const base = String(name).replace(/\s*\((\d+)\)\s*$/, '').trim() || 'Untitled';
+    const used = new Set(taken.map((n) => String(n).trim().toLowerCase()));
+    let n = 2;
+    while (used.has(`${base} (${n})`.toLowerCase())) n++;
+    return `${base} (${n})`;
+  }
+  // Where a copy goes: after the original and the copies made from it so far, so they read in order.
+  function afterCopies(list, item, nameOf) {
+    const base = String(nameOf(item)).replace(/\s*\((\d+)\)\s*$/, '').trim().toLowerCase();
+    const same = (x) => String(nameOf(x)).replace(/\s*\((\d+)\)\s*$/, '').trim().toLowerCase() === base;
+    let i = list.indexOf(item);
+    while (i + 1 < list.length && same(list[i + 1])) i++;
+    return i + 1;
+  }
+
   // ---------------------------------------------------------------- trends
   // Kept in this browser (localStorage) for now.
   const STORE = 'puffin.trends.v1';
@@ -1290,7 +1318,10 @@
       grid.innerHTML = ['Home', 'Account', 'Dependency', 'Value', 'Money', 'Timing']
         .map((n) => `<span class="${info.lit[n] ? `on-${n}` : ''}">${ICONS[n]}</span>`).join('');
       sig.append(grid);
-      tr.append(el('td', null, t.name || 'Untitled trend'), cell('div', info.division, info.divOk), cell('cat', info.category, info.catOk), cell('acc', info.account, info.accOk), sig, desc);
+      const act = el('td', 'act');
+      act.innerHTML = `<button type="button" class="mini copy" data-action="duplicate-trend" data-tip="Duplicate" aria-label="Duplicate ${escAttr(t.name || 'Untitled trend')}">${ICON_COPY}</button>`
+        + `<button type="button" class="mini trash" data-action="delete-trend" data-tip="Delete" aria-label="Delete ${escAttr(t.name || 'Untitled trend')}">${ICON_BIN}</button>`;
+      tr.append(el('td', null, t.name || 'Untitled trend'), cell('div', info.division, info.divOk), cell('cat', info.category, info.catOk), cell('acc', info.account, info.accOk), sig, desc, act);
       return tr;
     }));
     $('trendTable').hidden = !shown.length;
@@ -1345,7 +1376,8 @@
     $('pane').classList.add('in'); $('scrim').classList.add('in');
     $('pane').scrollTop = 0;
     renderList();
-    focusName();
+    if (!t) focusName();                                  // a new trend starts with its name
+    else $('pane').focus({ preventScroll: true });          // an existing one: focus the pane, not the title
   }
 
   let hideTimer = null;
@@ -1400,12 +1432,54 @@
   $('scrim').addEventListener('click', () => leave(closePane));
   $('newTrend').addEventListener('click', () => leave(() => openTrend(null)));
   $('trendTable').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (btn) {
+      const t = trends.find((x) => x.id === btn.closest('tr').dataset.id);
+      if (!t) return;
+      if (btn.dataset.action === 'duplicate-trend') duplicateTrend(t);
+      else askDeleteTrend(t, btn);
+      return;
+    }
     const tr = e.target.closest('tbody tr');
     if (!tr || (current && current.id === tr.dataset.id)) return;
     const t = trends.find((x) => x.id === tr.dataset.id);
     if (t) leave(() => openTrend(t));
   });
   $('trendTable').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tbody tr')) e.target.click(); });
+
+  // Duplicate: a copy right under the original, named "<name> (2)", with the same text,
+  // declarations and saved reading.
+  function duplicateTrend(t) {
+    const copy = JSON.parse(JSON.stringify(t));
+    copy.id = newId();
+    copy.name = copyName(t.name || 'Untitled trend', trends.map((x) => x.name || 'Untitled trend'));
+    trends.splice(afterCopies(trends, t, (x) => x.name || 'Untitled trend'), 0, copy);
+    persist();
+    $('search').value = '';
+    renderList();
+    document.querySelector(`#trendTable tbody tr[data-id="${copy.id}"]`)?.focus();
+  }
+  // Delete, after the same warning as for accounts and divisions.
+  let trendToDelete = null;
+  function askDeleteTrend(t, from) {
+    trendToDelete = { t, from };
+    $('deleteText').textContent = `Are you sure you want to delete ${t.name || 'Untitled trend'}?`;
+    $('deleteDialog').hidden = false;
+    $('deleteCancel').focus();
+  }
+  function endDeleteTrend(ok) {
+    const x = trendToDelete; trendToDelete = null;
+    $('deleteDialog').hidden = true;
+    if (!x) return false;
+    if (!ok) { if (x.from?.isConnected) x.from.focus(); return true; }
+    const i = trends.indexOf(x.t);
+    trends = trends.filter((y) => y !== x.t);
+    persist();
+    renderList();
+    const next = trends[Math.min(i, trends.length - 1)];
+    (next ? document.querySelector(`#trendTable tbody tr[data-id="${next.id}"]`) : $('newTrend'))?.focus();
+    return true;
+  }
 
   $('search').addEventListener('input', renderList);
   renderList();
@@ -1488,7 +1562,13 @@
       delDiv.setAttribute('aria-label', `Delete ${d.name}`);
       delDiv.title = 'Delete division';
       delDiv.innerHTML = ICON_TRASH;
-      headRow.append(h, delDiv, chev);
+      const dupDiv = el('button', 'mini copy');
+      dupDiv.type = 'button'; dupDiv.dataset.action = 'duplicate-division';
+      dupDiv.dataset.tip = 'Duplicate';
+      dupDiv.setAttribute('aria-label', `Duplicate ${d.name}`);
+      dupDiv.innerHTML = ICON_COPY;
+      delDiv.dataset.tip = 'Delete'; delDiv.removeAttribute('title');
+      headRow.append(h, dupDiv, delDiv, chev);
       sec.append(headRow);
 
       if (open) {
@@ -1563,6 +1643,14 @@
       document.querySelector(`#divisions section[data-id="${d.id}"] .chev`)?.focus();
     } else if (b.dataset.action === 'add-account') {
       openAccountDialog(d, b.dataset.type);
+    } else if (b.dataset.action === 'duplicate-division') {
+      // a copy right under the original, named "<name> (2)", with a copy of its chart of accounts
+      const copy = { id: uid('d'), name: copyName(d.name, divisions.map((x) => x.name)), accounts: d.accounts.map((a) => ({ ...a, id: uid('a') })) };
+      divisions.splice(afterCopies(divisions, d, (x) => x.name), 0, copy);
+      persistDivisions();
+      if ($('coaSearch').value.trim()) $('coaSearch').value = '';
+      renderDivisions();
+      document.querySelector(`#divisions section[data-id="${copy.id}"] [data-action="duplicate-division"]`)?.focus();
     } else if (b.dataset.action === 'delete-division') {
       askDelete(d, null);
     } else if (b.dataset.action === 'delete-account') {
@@ -1677,6 +1765,7 @@
     $('deleteCancel').focus();
   }
   function endDelete(ok) {
+    if (endDeleteTrend(ok)) return;
     $('deleteDialog').hidden = true;
     const t = toDelete; toDelete = null;
     if (!t) return;
