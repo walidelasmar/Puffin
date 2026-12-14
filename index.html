@@ -49,7 +49,19 @@
   .btn:focus-visible, .icon:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   #trendTable tbody tr { cursor:pointer; }
   #trendTable tbody tr.open td { background:var(--lavender-wash); }
-  #trendTable td.desc { max-width:0; width:46%; }
+  #trendTable td.desc { max-width:0; width:34%; }
+  .table-scroll { overflow-x:auto; }
+  #trendTable { min-width:720px; }
+  #trendTable th { vertical-align:middle; }
+  #trendTable .hd { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; vertical-align:middle; }
+  #trendTable .hd svg { width:16px; height:16px; flex:none; }
+  #trendTable td.div, #trendTable td.cat, #trendTable td.acc { white-space:nowrap; }
+  #trendTable td.bad { color:var(--error); }
+  /* Status: the six pictograms, grey or lit, as under the Trend Builder's text box */
+  .sig-grid { display:grid; grid-template-columns:repeat(3, 16px); gap:5px 8px; color:#CDD0DC; }
+  .sig-grid svg { width:16px; height:16px; display:block; }
+  .sig-grid .on-Home { color:var(--home); } .sig-grid .on-Account { color:var(--account); } .sig-grid .on-Dependency { color:var(--dependency); }
+  .sig-grid .on-Value { color:var(--value); } .sig-grid .on-Money { color:var(--money); } .sig-grid .on-Timing { color:var(--timing); }
   #trendTable td.desc span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   #trendTable .tbd { color:var(--faint); }
   .empty { color:var(--muted); font-size:15px; padding:28px 0; border-bottom:1px solid var(--row-line); }
@@ -246,10 +258,12 @@
     </label>
     <button id="newTrend" class="btn primary" type="button">New trend</button>
   </div>
+  <div class="table-scroll">
   <table id="trendTable">
-    <thead><tr><th>Name</th><th class="div">Division</th><th class="acc">Account</th><th>Description</th></tr></thead>
+    <thead><tr><th>Name</th><th class="div"><span class="hd" data-icon="Home">Division</span></th><th class="cat"><span class="hd" data-icon="Category">Category</span></th><th class="acc"><span class="hd" data-icon="Account">Account</span></th><th class="sig">Status</th><th>Description</th></tr></thead>
     <tbody></tbody>
   </table>
+  </div>
   <p id="emptyList" class="empty" hidden>No trends yet. Click <b>New trend</b> to build one.</p>
   <p id="noMatch" class="empty" hidden>No trends match your search.</p>
 </main>
@@ -1079,19 +1093,60 @@
 
   let current = null;          // { id, name, description, isNew } as it was when the trend was opened
 
+  // The pictograms are the ones under the Trend Builder's text box; Category has a folder.
+  const ICON = (id) => $(`ind${id}`).querySelector('svg').outerHTML;
+  const ICONS = {
+    Home: ICON('Home'), Account: ICON('Account'), Dependency: ICON('Dependency'), Value: ICON('Value'), Money: ICON('Money'), Timing: ICON('Timing'),
+    Category: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+  };
+  document.querySelectorAll('#trendTable .hd').forEach((h) => h.insertAdjacentHTML('afterbegin', ICONS[h.dataset.icon]));
+
+  // What a saved trend declares, and which of the six labels it lights up.
+  function trendInfo(t) {
+    const d = t.description || '', spans = t.divisions || [];
+    const slice = (kind) => { const x = spans.find((sp) => (sp.kind || 'division') === kind); return x ? d.slice(x.start, x.end) : ''; };
+    const division = slice('division'), category = slice('category'), account = slice('account');
+    const div = division ? divisionNamed(division) : null;
+    const catOk = !!(div && category && ACCOUNT_TYPES.some((ty) => isName(category, [ty])));
+    const accOk = !!(catOk && account && div.accounts.some((a) => isName(account, [a.name]) && isName(category, [a.type])));
+    const dep = spans.find((sp) => sp.kind === 'dependency' && Array.isArray(sp.segs));
+    const last = dep?.segs.at(-1);
+    const depOk = !!(last && last.kind === 'trend' && trends.some((x) => x.id === last.id && (x.name || 'Untitled trend') === last.name));
+    const found = findSpans(d);
+    const values = found.filter((x) => x.kind === 'value');
+    return {
+      division, category, account, divOk: !!div, catOk, accOk,
+      lit: {
+        Home: !!div, Account: accOk, Dependency: depOk,
+        Value: values.length > 0, Money: values.some((x) => isMoney(x.text)), Timing: found.some((x) => x.kind === 'timing'),
+      },
+    };
+  }
+
   function renderList() {
     const body = $('trendTable').querySelector('tbody');
-    // Search: every word must appear in the name or the description (any case, accents ignored).
+    // Search: every word must appear in the name, the description, the division, category or account.
     const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const words = fold($('search').value).split(/\s+/).filter(Boolean);
-    const shown = trends.filter((t) => { const hay = fold(`${t.name} ${t.description}`); return words.every((w) => hay.includes(w)); });
-    body.replaceChildren(...shown.map((t) => {
+    const rows = trends.map((t) => ({ t, info: trendInfo(t) }));
+    const shown = rows.filter(({ t, info }) => { const hay = fold(`${t.name} ${t.description} ${info.division} ${info.category} ${info.account}`); return words.every((w) => hay.includes(w)); });
+    const cell = (cls, value, ok) => el('td', `${cls}${!value ? ' tbd' : ok ? '' : ' bad'}`, value || '—');
+    body.replaceChildren(...shown.map(({ t, info }) => {
       const tr = el('tr');
       tr.dataset.id = t.id;
       tr.tabIndex = 0;
       if (current && current.id === t.id) tr.classList.add('open');
       const desc = el('td', 'desc'); desc.append(el('span', null, t.description || ''));
-      tr.append(el('td', null, t.name || 'Untitled trend'), el('td', 'div tbd', '—'), el('td', 'acc tbd', '—'), desc);
+      const sig = el('td', 'sig');
+      const grid = el('div', 'sig-grid');
+      const lit = Object.entries(info.lit).filter(([, on]) => on).map(([n]) => n === 'Home' ? 'Division' : n);
+      grid.setAttribute('role', 'img');
+      grid.setAttribute('aria-label', lit.length ? `Declares: ${lit.join(', ')}` : 'Declares nothing yet');
+      grid.title = lit.length ? lit.join(', ') : 'Nothing declared yet';
+      grid.innerHTML = ['Home', 'Account', 'Dependency', 'Value', 'Money', 'Timing']
+        .map((n) => `<span class="${info.lit[n] ? `on-${n}` : ''}">${ICONS[n]}</span>`).join('');
+      sig.append(grid);
+      tr.append(el('td', null, t.name || 'Untitled trend'), cell('div', info.division, info.divOk), cell('cat', info.category, info.catOk), cell('acc', info.account, info.accOk), sig, desc);
       return tr;
     }));
     $('trendTable').hidden = !shown.length;
@@ -1204,6 +1259,7 @@
   for (const d of divisions) for (const a of d.accounts) if (!a.id) a.id = uid('a');
   const persistDivisions = () => { try { localStorage.setItem(DIV_STORE, JSON.stringify(divisions)); } catch { /* kept for this visit */ } };
   persistDivisions();
+  renderList();                         // the trends list checks its divisions against these
 
   const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const tidy = (x) => String(x || '').replace(/\s+/g, ' ').trim();
@@ -1596,6 +1652,7 @@
       if (a.dataset.page === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     document.title = PAGES[id];
+    if (id === 'trends') renderList();   // divisions or accounts may have changed
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', showPage);
