@@ -22,8 +22,9 @@ When the text defines this trend from roots, return for it a derived definition 
   "label": short name, "direction": "in" | "out", "unit": as for any definition (for money, the ISO code; usually the roots' unit), "category": short category or null,
   "derived": {
     "expression": arithmetic over the root letters and numbers, using + - * / ( ) and % ("A x2 + B" = "2*A + B"; "15% of A" = "0.15*A"),
-    "aggregate": null to apply the expression on each date a root has a value, or "week" | "month" | "quarter" | "year" when the text says the roots are added up per period first (e.g. a tax or a fee "on a quarterly basis"),
-    "lagDays": days after the date (after the END of the period when aggregating) on which the result happens; 0 if not stated,
+    "aggregate": "week" | "month" | "quarter" | "semester" | "year" | null. When the text says the result happens or is computed once per period ("every quarter", "every semester", "twice a year", "yearly", "on a monthly basis", ...), it MUST be that period: the roots are added up over each period and the expression applied to the totals, giving ONE result per period, whatever the roots' own frequency. A semester is a half-year (January-June, July-December). Use null only when nothing says per period, so the expression applies on each date a root has a value,
+    "lagMonths": whole months after the date (after the END of the period when aggregating) on which the result happens: "one month after the end of the semester" = 1; 0 if not stated,
+    "lagDays": days after that (after the months): "15 days after the end of the quarter" = 15; 0 if not stated,
     "startDate": "YYYY-MM-DD" or null, "endDate": "YYYY-MM-DD" or null
   }
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { normalizeDerived, validateDerived, deriveFlows, periodOf, rootNames, toSeries, variablesOf } from '../src/derived.js';
 
 const W = { from: '2027-01-01', to: '2027-12-31' };
-const monthly = (amount, months = 12, day = 15) => Array.from({ length: months }, (_, i) => ({ date: `2027-${String(i + 1).padStart(2, '0')}-${day}`, amount }));
+const monthly = (amount, months = 12, day = 15) => Array.from({ length: months }, (_, i) => ({ date: `2027-${String(i + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`, amount }));
 
 test('variable names skip X', () => {
   assert.deepEqual(rootNames(3), ['A', 'B', 'C']);
@@ -58,4 +58,30 @@ test('the interpreter reads a derived definition', async () => {
   assert.deepEqual(r.movements[0].errors, []);
   assert.equal(r.movements[0].definition.derived.lagDays, 15);
   assert.match(r.movements[1].errors.join(), /Unknown trend B/);
+});
+
+test('semester tax: 20% of each half-year\'s rental income, paid one month after the semester ends', () => {
+  const d = normalizeDerived({ label: 'Tax', direction: 'out', unit: 'USD', derived: { expression: '20% x A', aggregate: 'semester', lagMonths: 1 } });
+  assert.deepEqual(validateDerived(d, ['A']), []);
+  const rent = monthly(2000, 12, 1);                      // $2,000 on the 1st of every month
+  const f = deriveFlows(d, { A: rent }, { from: '2027-01-01', to: '2028-03-31' });
+  assert.deepEqual(f.map((x) => [x.date, x.amount]), [['2027-07-31', 2400], ['2028-01-31', 2400]]);
+});
+
+test('period names: aliases, and unknown ones are reported, not dropped', async () => {
+  const { toPeriod, periodOf } = await import('../src/derived.js');
+  for (const x of ['semester', 'semiannual', 'half-year', 'biannually', 'six months', 'semestre']) assert.equal(toPeriod(x), 'semester', x);
+  assert.equal(toPeriod('quarterly'), 'quarter');
+  assert.equal(toPeriod(null), '');
+  assert.equal(toPeriod('fortnight'), null);
+  const d = normalizeDerived({ derived: { expression: 'A', aggregate: 'fortnight' } });
+  assert.match(validateDerived(d, ['A']).join(), /Unknown period "fortnight"/);
+  assert.deepEqual(periodOf('2027-03-10', 'semester'), { key: '2027-H1', end: '2027-06-30' });
+  assert.deepEqual(periodOf('2027-09-10', 'semester'), { key: '2027-H2', end: '2027-12-31' });
+});
+
+test('a delay in months keeps month ends at month ends', () => {
+  const d = normalizeDerived({ derived: { expression: 'A', aggregate: 'quarter', lagMonths: 1, lagDays: 5 } });
+  const f = deriveFlows(d, { A: [{ date: '2027-02-10', amount: 1 }, { date: '2027-12-01', amount: 1 }] }, { from: '2027-01-01', to: '2028-12-31' });
+  assert.deepEqual(f.map((x) => x.date), ['2027-05-05', '2028-02-05']);   // 31 Mar -> 30 Apr -> +5 days; 31 Dec -> 31 Jan -> +5
 });
