@@ -540,6 +540,12 @@
     if (back ? p === 0 : p >= text.length) return false;
     const dep = pinned.find((x) => x.kind === 'dependency' && (back ? x.end === p : x.start === p));
     if (dep) { dropLevel(dep); return true; }
+    // A division, category or account capsule goes in one stroke (the "/" around it stays).
+    const whole = pinned.find((x) => CHAIN.includes(x.kind) && (back ? x.start < p && p <= x.end : x.start <= p && p < x.end));
+    if (whole) {
+      commit(text.slice(0, whole.start) + text.slice(whole.end), { anchor: whole.start, focus: whole.start });   // the edit drops it, after the undo step
+      return true;
+    }
     let a = back ? p - 1 : p, b = back ? p : p + 1;
     if (back && a > 0 && /[\udc00-\udfff]/.test(text[a]) && /[\ud800-\udbff]/.test(text[a - 1])) a--;
     if (!back && /[\ud800-\udbff]/.test(text[a]) && /[\udc00-\udfff]/.test(text[b] || '')) b++;
