@@ -107,8 +107,8 @@ export function compose(pinned, autoSpans) {
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Longest a dependency capsule shows; longer ones lose their middle to "...". */
-export const SHOW_MAX = 20;
+/** Longest a dependency (root variable) capsule shows; longer ones lose their middle to "...". */
+export const SHOW_MAX = 40;
 
 /**
  * How a dependency capsule's text is shown: all of it, or [head, middle, tail]

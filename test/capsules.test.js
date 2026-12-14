@@ -150,17 +150,17 @@ test('an edit next to identical characters lands where the caret says', () => {
   assert.equal(r.pinned[0].end, 7);
 });
 
-test('long dependency capsules show 20 characters, with "..." in the middle', async () => {
+test('long dependency capsules show 40 characters, with "..." in the middle', async () => {
   const { abbreviate, toHTML } = await import('../src/capsules.js');
-  assert.equal(abbreviate('Puffin New York'), null);
-  const t = 'Puffin New York/Expenses/Shop rent';
+  assert.equal(abbreviate('Puffin New York/Expenses/Shop rent'), null);          // 34 characters: shown whole
+  const t = 'Puffin San Francisco/Expenses/Shop rent and utilities';
   const [h, m, tl] = abbreviate(t);
   assert.equal(h + m + tl, t);
-  assert.equal(`${h}...${tl}`.length, 20);
-  assert.equal(`${h}...${tl}`, 'Puffin Ne...hop rent');
+  assert.equal(`${h}...${tl}`.length, 40);
+  assert.equal(`${h}...${tl}`, 'Puffin San Francisc...rent and utilities');
   const html = toHTML(`See ${t}.`, [{ id: 'p1', start: 4, end: 4 + t.length, kind: 'dependency', status: 'ok' }]);
-  assert.match(html, /title="Puffin New York\/Expenses\/Shop rent"/);
-  assert.match(html, /<span class="mid">w York\/Expenses\/S<\/span>/);
+  assert.match(html, /title="Puffin San Francisco\/Expenses\/Shop rent and utilities"/);
+  assert.match(html, /<span class="mid">o\/Expenses\/Shop <\/span>/);
 });
 
 test('money values: currency symbols, codes and words', async () => {
