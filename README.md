@@ -2,9 +2,13 @@
 
 A web app for projecting and monitoring flows over time: money, but also any quantity (tons of wheat, units, hours).
 
+## Look
+
+The app's format follows Cuckoo (walidelasmar/cuckoo): Inter type, a pale grey page with navy text, an indigo primary colour, a navy sidebar with icons, 30px bold page titles, framed tables with a tinted header, a right-hand sheet over a dark overlay for the Trend Builder, white dialogs, and 8px corners. The six labels and the capsules keep their own colours.
+
 ## Trends
 
-A navigation pane on the left (`#6A17E8`) holds the app's pages: **Trends** and **Chart of Accounts**. **Trends** lists the trends you have built, in a table: **Name**, **Division**, **Category** and **Account** (each with its pictogram, filled from the trend's capsules, in pink when they no longer match the Chart of Accounts), **Status** (the six pictograms in two rows, Home, Account, Dependency over Value, Money, Timing, grey or lit as in the Trend Builder) and **Description**. The search bar above the table filters the list as you type (by name, description, division, category or account). Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
+A navy navigation pane on the left holds the app's pages: **Trends** and **Chart of Accounts**. **Trends** lists the trends you have built, in a table: **Name**, **Division**, **Category** and **Account** (each with its pictogram, filled from the trend's capsules, in pink when they no longer match the Chart of Accounts), **Status** (the six pictograms in two rows, Home, Account, Dependency over Value, Money, Timing, grey or lit as in the Trend Builder) and **Description**. The search bar above the table filters the list as you type (by name, description, division, category or account). Click **New trend** to start one, or click a row to open it. Trends are kept in this browser for now (localStorage).
 
 A trend opens in the **Trend Builder**, a pane that slides in from the right over the page, which greys out behind it. Next to the trend's name:
 
