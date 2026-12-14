@@ -914,6 +914,13 @@
     try {
       const r = await ask(t, mine.signal, rootsHere().map(({ id, ...x }) => x));
       results.set(t, r);
+      // A saved trend with no stored reading (saved before readings were kept): store this one.
+      const saved = current && trends.find((x) => x.id === current.id);
+      if (saved && saved.description === t && !Array.isArray(saved.defs)) {
+        saved.defs = withRefs(r.movements.filter((m) => !m.errors.length).map((m) => m.definition));
+        saved.read = { hasTiming: r.hasTiming, hasValue: r.hasValue, spans: r.spans };
+        persist();
+      }
       if (mine !== controller || t !== text) return;
       notice(null);
       for (const c of pinned) if (c.status !== 'pending') c.status = capsuleOk(c) ? 'ok' : 'error';
@@ -1141,7 +1148,7 @@
       const defs = withRefs(r.movements.filter((m) => !m.errors.length).map((m) => m.definition), roots);
       defsCache.set(t.id, { description: t.description, defs });
       const saved = trends.find((x) => x.id === t.id);
-      if (saved && saved.description === t.description) { saved.defs = defs; persist(); }
+      if (saved && saved.description === t.description) { saved.defs = defs; saved.read = { hasTiming: r.hasTiming, hasValue: r.hasValue, spans: r.spans }; persist(); }
     } catch (err) {
       defsCache.set(t.id, { description: t.description, defs: [], error: err.message });
     } finally {
@@ -1280,8 +1287,19 @@
         ? { ...depCapsule(d.start, d.segs), end: d.end }
         : chainCapsule(CHAIN.includes(d.kind) ? d.kind : 'division', d.start, d.end)));   // a renamed or deleted one shows pink
     undo.length = 0; redo.length = 0;
+    // What Claude read when the trend was saved: reused, so opening it calls no one.
+    const saved = trends.find((x) => x.id === t.id);
+    if (saved && saved.description === text && Array.isArray(saved.defs) && !results.has(text)) {
+      const read = saved.read || {};
+      results.set(text, {
+        hasTiming: typeof read.hasTiming === 'boolean' ? read.hasTiming : saved.defs.length > 0,
+        hasValue: typeof read.hasValue === 'boolean' ? read.hasValue : saved.defs.length > 0,
+        spans: Array.isArray(read.spans) ? read.spans : null,           // null: the quick check draws the capsules
+        movements: saved.defs.map((definition) => ({ definition, errors: [], summary: null })),
+      });
+    }
     draw(null);
-    scheduleAsk();
+    scheduleAsk();                        // only asks Claude if the text has no reading yet
   }
 
   function openTrend(t) {
@@ -1314,7 +1332,9 @@
     // The definitions Claude read, kept so trends that depend on this one can be computed without reading it again.
     const defs = r ? withRefs(r.movements.filter((m) => !m.errors.length).map((m) => m.definition))
       : old && old.description === text ? old.defs : undefined;
-    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared(), ...(defs ? { defs } : {}) };
+    // ...and what else it read (where timing and values are), so reopening needs no new reading.
+    const read = r ? { hasTiming: r.hasTiming, hasValue: r.hasValue, spans: r.spans } : old && old.description === text ? old.read : undefined;
+    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared(), ...(defs ? { defs } : {}), ...(read ? { read } : {}) };
     const i = trends.findIndex((x) => x.id === t.id);
     if (i >= 0) trends[i] = t; else trends.push(t);
     persist();

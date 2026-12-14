@@ -66,7 +66,7 @@ The trends in dependency capsules are this trend's **roots**: one or several ser
 - **Simple arithmetic**, date by date: "*A* x2 + *B*" adds, on each date, twice what A has that day and what B has that day (a root with nothing on a date counts as 0). `+ - * / ( )` and `%` work.
 - **Per-period relationships**: "Puffin New York pays 15% x *A* in taxes on a quarterly basis. The money is paid 15 days after the end of the quarter." adds up A within each quarter first, takes 15% of the total, and puts it 15 days after the quarter ends. Periods can be weeks, months, quarters or years.
 
-A root's quantities count as they are (a cost of $2,000 counts as 2000); the trend's own direction (paid or received) gives its sign. A root can itself be computed from other trends; a trend that ends up depending on itself has that part left out, with a note. Each trend saves the definitions Claude read, so the trends that depend on it are computed without reading it again; a trend saved before this was in place is read once, the first time it is needed.
+A root's quantities count as they are (a cost of $2,000 counts as 2000); the trend's own direction (paid or received) gives its sign. A root can itself be computed from other trends; a trend that ends up depending on itself has that part left out, with a note. Each trend saves what Claude read (its definitions, and where its timing and values are), so opening it again, or computing the trends that depend on it, needs no new reading; Claude is only asked again when the text changes. A trend saved before this was in place is read once, the first time it is opened or needed, and that reading is stored.
 
 | Date | Value |
 |---|---|
