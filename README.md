@@ -59,6 +59,15 @@ Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undo
 
 To declare that the trend depends on another trend, type **d/** (at the start of a word). The list shows the divisions, then the trends that have no division. After a division, **/** lists that division's categories, then its trends with no category; after a category, **/** lists the trends in that category. Every pick joins one Dependency-coloured capsule (`#6A17E8`), with the `/` kept between levels (`Puffin New York/Expenses/NY shop rent`), and **Dependency** turns on once it ends with a trend. A capsule longer than 20 characters shows its start and end with `...` in the middle (`Puffin Ne...hop rent`); hovering shows all of it. Backspace right after it removes its last level, one per stroke. It is saved with the trend; it turns pink if a division, category or trend in it no longer exists, moved or was renamed. A trend never appears in its own list.
 
+### Trends computed from other trends
+
+The trends in dependency capsules are this trend's **roots**: one or several series of dated quantities it is computed from. Claude is told which capsule is which (A for the first, B for the second, ...) and reads the text into a formula; the engine (`src/derived.js`) does every number from the roots' own series:
+
+- **Simple arithmetic**, date by date: "*A* x2 + *B*" adds, on each date, twice what A has that day and what B has that day (a root with nothing on a date counts as 0). `+ - * / ( )` and `%` work.
+- **Per-period relationships**: "Puffin New York pays 15% x *A* in taxes on a quarterly basis. The money is paid 15 days after the end of the quarter." adds up A within each quarter first, takes 15% of the total, and puts it 15 days after the quarter ends. Periods can be weeks, months, quarters or years.
+
+A root's quantities count as they are (a cost of $2,000 counts as 2000); the trend's own direction (paid or received) gives its sign. A root can itself be computed from other trends; a trend that ends up depending on itself has that part left out, with a note. Each trend saves the definitions Claude read, so the trends that depend on it are computed without reading it again; a trend saved before this was in place is read once, the first time it is needed.
+
 | Date | Value |
 |---|---|
 | Tue 15 Dec 2026 | −$2,000.00 |

@@ -376,7 +376,8 @@
 
 <script type="module">
   import { formatQuantity } from './src/definition.js';
-  import { previewFlows } from './src/schedule.js';
+  import { previewFlows, generateFlows } from './src/schedule.js';
+  import { isDerived, deriveFlows, toSeries, lookback, rootNames } from './src/derived.js';
   import { interpret } from './src/interpret.js';
   import { findSpans, isRecognized, locateSpans, widenValues, isName, isMoney } from './src/indicators.js';
   import { applyEdit, pin, compose, toHTML, numberRange, inNumber } from './src/capsules.js';
@@ -885,15 +886,16 @@
   });
 
   // ---------------------------------------------------------------- Claude
-  async function ask(t, signal) {
+  // roots: the trends this text depends on, as variables A, B, ... (see "derived trends")
+  async function ask(t, signal, roots = []) {
     const sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
     if (sample) {
       return interpret(t, async (system, user) => {
         const r = await sample([{ role: 'user', content: `${system}\n\n---\nText:\n${user}` }], { modelTier: 'quick', signal });
         return r.text;
-      }, { today: todayIso(), locale: LOCALE });
+      }, { today: todayIso(), locale: LOCALE, roots });
     }
-    const res = await fetch('./api/interpret', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t, today: todayIso(), locale: LOCALE }) });
+    const res = await fetch('./api/interpret', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t, today: todayIso(), locale: LOCALE, roots }) });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Server error ${res.status}`);
     return res.json();
   }
@@ -910,7 +912,7 @@
     controller = new AbortController();
     const mine = controller;
     try {
-      const r = await ask(t, mine.signal);
+      const r = await ask(t, mine.signal, rootsHere().map(({ id, ...x }) => x));
       results.set(t, r);
       if (mine !== controller || t !== text) return;
       notice(null);
@@ -945,14 +947,18 @@
     const box = $('result');
     const both = $('indTiming').classList.contains('on') && $('indValue').classList.contains('on');
     const r = results.get(text);
-    if (!both) { box.classList.remove('stale'); box.replaceChildren(); return; }
+    const derives = !!(r && r.movements.some((m) => !m.errors.length && isDerived(m.definition)));
+    if (!both && !derives) { box.classList.remove('stale'); box.replaceChildren(); return; }   // a derived trend needs no value of its own
     if (!r) return;                                   // waiting for Claude: keep the last table, faded
-    box.classList.remove('stale');
     const valid = r.movements.filter((m) => !m.errors.length);
-    if (!valid.length) { box.replaceChildren(); return; }
+    if (!valid.length) { box.classList.remove('stale'); box.replaceChildren(); return; }
 
-    const defs = valid.map((m, i) => ({ ...m.definition, id: i }));
-    const { flows, truncated } = previewFlows(defs, todayIso());
+    const defs = withRefs(valid.map((m) => m.definition)).map((d, i) => ({ ...d, id: i }));
+    const out = projectDefs(defs, current?.id);
+    if (out.waiting) { box.classList.add('stale'); return; }          // reading the roots: draws again when they are in
+    box.classList.remove('stale');
+    if (out.problem) notice(out.problem);
+    const { flows, truncated } = out;
     if (!flows.length) { box.replaceChildren(); return; }
 
     const multi = new Set(defs.map((d) => d.label)).size > 1;
@@ -1095,6 +1101,97 @@
   let trends = [];
   try { trends = JSON.parse(localStorage.getItem(STORE) || '[]').filter((t) => t && t.id); } catch { trends = []; }
   const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(trends)); } catch { /* storage unavailable: kept for this visit */ } };
+
+  // ---------------------------------------------------------------- derived trends
+  // A trend whose dependency capsules name other trends ("roots") can be computed from
+  // them: Claude reads the text into a formula over A, B, ... (one letter per root, in
+  // the order of the capsules), and the engine (src/derived.js) does the numbers from
+  // the roots' own series. Roots are read from their saved definitions; a root saved
+  // before definitions were kept is read once with Claude and its definitions stored.
+  function rootsOf(desc, spans) {
+    const deps = (spans || []).filter((p) => p.kind === 'dependency' && p.segs?.at(-1)?.kind === 'trend').sort((a, b) => a.start - b.start);
+    const names = rootNames(deps.length);
+    return deps.map((p, i) => {
+      const id = p.segs.at(-1).id;
+      const t = trends.find((x) => x.id === id);
+      const unit = (t?.defs || defsCache.get(id)?.defs || []).find((d) => d.unit)?.unit || '';
+      return { name: names[i], id, text: desc.slice(p.start, p.end), label: t ? (t.name || 'Untitled trend') : p.segs.at(-1).name, ...(unit ? { unit } : {}) };
+    });
+  }
+  const rootsHere = () => rootsOf(text, declared());
+  // Which trend each letter is, for the definitions read from the text being edited.
+  function withRefs(defs, roots = rootsHere()) {
+    const refs = Object.fromEntries(roots.map((r) => [r.name, r.id]));
+    return defs.map((d) => (isDerived(d) ? { ...d, derived: { ...d.derived, refs } } : d));
+  }
+
+  const defsCache = new Map();   // trend id -> { description, defs } read with Claude
+  const reading = new Set();     // trend ids being read now
+  function defsOf(t) {
+    if (Array.isArray(t.defs)) return t.defs;
+    const c = defsCache.get(t.id);
+    return c && c.description === t.description ? c.defs : null;
+  }
+  async function readRoot(t) {
+    if (reading.has(t.id)) return;
+    reading.add(t.id);
+    try {
+      const roots = rootsOf(t.description, t.divisions);
+      const r = await ask(t.description, undefined, roots.map(({ id, ...x }) => x));
+      const defs = withRefs(r.movements.filter((m) => !m.errors.length).map((m) => m.definition), roots);
+      defsCache.set(t.id, { description: t.description, defs });
+      const saved = trends.find((x) => x.id === t.id);
+      if (saved && saved.description === t.description) { saved.defs = defs; persist(); }
+    } catch (err) {
+      defsCache.set(t.id, { description: t.description, defs: [], error: err.message });
+    } finally {
+      reading.delete(t.id);
+      draw();
+    }
+  }
+
+  // A trend's dated quantities between from and to, as magnitudes; null while a root is being read.
+  function seriesOf(id, win, seen, need) {
+    const t = trends.find((x) => x.id === id);
+    if (!t) return [];                                           // deleted: nothing
+    if (seen.has(id)) { need.cycle = t.name || 'Untitled trend'; return []; }
+    const defs = defsOf(t);
+    if (!defs) { need.read.add(t); return null; }
+    const flows = flowsOf(defs, win, new Set([...seen, id]), need);
+    return flows ? toSeries(flows) : null;
+  }
+  function flowsOf(defs, win, seen, need) {
+    const all = [];
+    for (const d of defs) {
+      if (!isDerived(d)) { all.push(...generateFlows(d, win)); continue; }
+      const back = { from: addDaysIso(win.from, -lookback(d)), to: win.to };
+      const series = {};
+      for (const [name, id] of Object.entries(d.derived.refs || {})) {
+        const sr = seriesOf(id, back, seen, need);
+        if (!sr) return null;
+        series[name] = sr;
+      }
+      all.push(...deriveFlows(d, series, win));
+    }
+    return all;
+  }
+  // The table and chart's flows for these definitions (recurring and derived).
+  function projectDefs(defs, selfId) {
+    const plain = defs.filter((d) => !isDerived(d)), derived = defs.filter(isDerived);
+    if (!derived.length) return previewFlows(plain, todayIso());
+    const base = plain.length ? previewFlows(plain, todayIso()) : null;
+    const starts = derived.map((d) => d.derived.startDate).filter(Boolean).sort();
+    const from = base ? base.from : (starts[0] && starts[0] > todayIso() ? starts[0] : todayIso());
+    const to = base ? base.to : addDaysIso(addMonthsIso(from, 12), -1);
+    const need = { read: new Set(), cycle: null };
+    const flows = flowsOf(derived, { from, to }, new Set(selfId ? [selfId] : []), need);
+    if (!flows) { for (const t of need.read) readRoot(t); return { waiting: true }; }
+    const all = [...(base ? base.flows : []), ...flows].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
+    return { from, to, flows: all.slice(0, 120), truncated: all.length > 120,
+      problem: need.cycle ? `This trend depends on itself (through ${need.cycle}), so that part is left out.` : null };
+  }
+  const addDaysIso = (s, n) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const addMonthsIso = (s, n) => { const d = new Date(`${s}T00:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate())).toISOString().slice(0, 10); };
   const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
   let current = null;          // { id, name, description, isNew } as it was when the trend was opened
@@ -1212,7 +1309,12 @@
   }
 
   function save() {
-    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared() };
+    const r = results.get(text);
+    const old = trends.find((x) => x.id === current.id);
+    // The definitions Claude read, kept so trends that depend on this one can be computed without reading it again.
+    const defs = r ? withRefs(r.movements.filter((m) => !m.errors.length).map((m) => m.definition))
+      : old && old.description === text ? old.defs : undefined;
+    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared(), ...(defs ? { defs } : {}) };
     const i = trends.findIndex((x) => x.id === t.id);
     if (i >= 0) trends[i] = t; else trends.push(t);
     persist();

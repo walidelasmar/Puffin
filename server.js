@@ -42,8 +42,8 @@ createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/api/interpret') {
       let body = '';
       for await (const chunk of req) { body += chunk; if (body.length > 20_000) return send(res, 413, { error: 'Too long' }); }
-      const { text, today, locale } = JSON.parse(body || '{}');
-      return send(res, 200, await interpret(String(text ?? ''), askClaude, { today, locale }));
+      const { text, today, locale, roots } = JSON.parse(body || '{}');
+      return send(res, 200, await interpret(String(text ?? ''), askClaude, { today, locale, roots: Array.isArray(roots) ? roots.slice(0, 20) : [] }));
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');

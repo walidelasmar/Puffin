@@ -9,6 +9,7 @@
 //   functions    round(x [, decimals])  min(a, b, ...)  max(a, b, ...)  abs(x)
 //                floor(x)  ceil(x)
 // A leading "=" (spreadsheet habit) is ignored.
+//   variables    A, B, ... when given values: evaluate("2*A + B", { A: 10, B: 3 })
 
 const SUFFIXES = { k: 1e3, m: 1e6, bn: 1e9 };
 
@@ -32,7 +33,7 @@ export class ExpressionError extends Error {
   }
 }
 
-function tokenize(input) {
+function tokenize(input, vars = null) {
   const tokens = [];
   let i = 0;
   const s = input;
@@ -78,7 +79,8 @@ function tokenize(input) {
     if (/[a-z]/i.test(c)) {
       const start = i;
       while (i < s.length && /[a-z]/i.test(s[i])) i++;
-      const word = s.slice(start, i).toLowerCase();
+      const raw = s.slice(start, i), word = raw.toLowerCase();
+      if (vars && Object.prototype.hasOwnProperty.call(vars, raw)) { tokens.push({ type: 'num', value: Number(vars[raw]) || 0, pos: start }); continue; }
       // "x" between operands means multiply (e.g. "12 x 450").
       if (word === 'x') { tokens.push({ type: 'op', value: '*', pos: start }); continue; }
       if (!(word in FUNCTIONS)) throw new ExpressionError(`Unknown word "${word}"`, start);
@@ -197,11 +199,11 @@ function parse(tokens) {
  * @param {string} input
  * @returns {number}
  */
-export function evaluate(input) {
+export function evaluate(input, vars = null) {
   if (typeof input !== 'string') throw new ExpressionError('Expression must be text');
   const text = input.trim().replace(/^=/, '');
   if (!text) throw new ExpressionError('Empty expression');
-  const value = parse(tokenize(text));
+  const value = parse(tokenize(text, vars));
   if (!Number.isFinite(value)) throw new ExpressionError('Result is not a finite number');
   return value;
 }

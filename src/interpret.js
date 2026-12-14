@@ -7,8 +7,30 @@
 // on the server (server.js) or in tests with a fake.
 
 import { normalizeDefinition, validateDefinition, describeDefinition } from './definition.js';
+import { normalizeDerived, validateDerived, describeDerived } from './derived.js';
 
-export function buildPrompt(text, { today } = {}) {
+// roots: other trends this text depends on, in order: [{ name: "A", text: "as written in the text", label, unit }]
+function rootsSection(roots) {
+  if (!roots || !roots.length) return '';
+  const list = roots.map((r) => `- ${r.name}: the trend "${r.label}", written in the text as "${r.text}"${r.unit ? ` (its unit: ${r.unit})` : ''}`).join('\n');
+  return `
+
+This text can depend on other trends ("roots"). Each is a series of dated quantities, and is named by a capital letter:
+${list}
+When the text defines this trend from roots, return for it a derived definition instead of a recurring one:
+{
+  "label": short name, "direction": "in" | "out", "unit": as for any definition (for money, the ISO code; usually the roots' unit), "category": short category or null,
+  "derived": {
+    "expression": arithmetic over the root letters and numbers, using + - * / ( ) and % ("A x2 + B" = "2*A + B"; "15% of A" = "0.15*A"),
+    "aggregate": null to apply the expression on each date a root has a value, or "week" | "month" | "quarter" | "year" when the text says the roots are added up per period first (e.g. a tax or a fee "on a quarterly basis"),
+    "lagDays": days after the date (after the END of the period when aggregating) on which the result happens; 0 if not stated,
+    "startDate": "YYYY-MM-DD" or null, "endDate": "YYYY-MM-DD" or null
+  }
+}
+A derived definition needs no amount or recurrence: its quantities come from the roots. Use only the letters listed above. Root names count as neither timing nor value spans.`;
+}
+
+export function buildPrompt(text, { today, roots } = {}) {
   const system = `You read a person's plain-language description of something that happens over time — money paid or received, goods produced or delivered, hours worked, anything countable — and convert it into structured flow definitions for a projection app.
 
 The text may be unfinished (the person is still typing). Read what is there; never complete it with invented facts.
@@ -51,7 +73,7 @@ Rules:
 - "per day"/"a day"/"every day"/"daily" = daily with interval 1; "every other day" = daily with interval 2.
 - "every two weeks"/"biweekly" = weekly with interval 2. "twice a year" = monthly with interval 6.
 - Only return a definition when the text gives both a timing and a quantity for it; otherwise return "movements": [].
-- Never invent quantities or dates that are not in the text.`;
+- Never invent quantities or dates that are not in the text.${rootsSection(roots)}`;
   return { system, user: text };
 }
 
@@ -71,10 +93,15 @@ export function extractJson(answer) {
  * Normalize, validate and describe the model's raw output.
  * @returns {{ hasTiming: boolean, hasValue: boolean, spans: Array<{ text, kind }>|null, movements: Array<{ definition, errors, summary }> }}
  */
-export function readInterpretation(parsed, locale) {
+export function readInterpretation(parsed, locale, rootNamesIn = null) {
   const list = Array.isArray(parsed) ? parsed : parsed?.movements;
   if (!Array.isArray(list)) throw new Error('The interpreter returned an unexpected shape');
   const movements = list.map((raw) => {
+    if (raw && raw.derived) {                        // computed from other trends
+      const definition = normalizeDerived(raw);
+      const errors = validateDerived(definition, rootNamesIn);
+      return { definition, errors, summary: errors.length ? null : describeDerived(definition) };
+    }
     const definition = normalizeDefinition(raw);
     const errors = validateDefinition(definition);
     return { definition, errors, summary: errors.length ? null : describeDefinition(definition, locale) };
@@ -95,12 +122,13 @@ export function readInterpretation(parsed, locale) {
  * Interpret a description.
  * @param {string} text
  * @param {(system: string, user: string) => Promise<string>} ask  model call
- * @param {{ today?: string, locale?: string }} [opts]
+ * @param {{ today?: string, locale?: string, roots?: Array<{ name, text, label, unit? }> }} [opts]
  */
 export async function interpret(text, ask, opts = {}) {
   if (!text || !text.trim()) return { hasTiming: false, hasValue: false, spans: [], movements: [] };
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
-  const { system, user } = buildPrompt(text.trim(), { today });
+  const roots = Array.isArray(opts.roots) ? opts.roots.filter((r) => r && /^[A-WYZ]$/.test(r.name)) : [];
+  const { system, user } = buildPrompt(text.trim(), { today, roots });
   const answer = await ask(system, user);
-  return readInterpretation(extractJson(answer), opts.locale);
+  return readInterpretation(extractJson(answer), opts.locale, roots.map((r) => r.name));
 }
