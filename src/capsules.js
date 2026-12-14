@@ -129,7 +129,7 @@ export function toHTML(text, capsules, activeId = null) {
   for (const c of capsules) {
     if (c.start < i) continue;
     html += esc(text.slice(i, c.start));
-    const cls = ['cap', c.kind, c.status === 'error' ? 'error' : '', c.id === activeId ? 'active' : ''].filter(Boolean).join(' ');
+    const cls = ['cap', c.kind, c.money ? 'money' : '', c.status === 'error' ? 'error' : '', c.id === activeId ? 'active' : ''].filter(Boolean).join(' ');
     const t = text.slice(c.start, c.end);
     if (c.kind === 'dependency') {
       // the hidden middle is skipped by the caret; hover shows it all

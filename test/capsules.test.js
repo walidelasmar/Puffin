@@ -162,3 +162,9 @@ test('long dependency capsules show 20 characters, with "..." in the middle', as
   assert.match(html, /title="Puffin New York\/Expenses\/Shop rent"/);
   assert.match(html, /<span class="mid">w York\/Expenses\/S<\/span>/);
 });
+
+test('money values: currency symbols, codes and words', async () => {
+  const { isMoney } = await import('../src/indicators.js');
+  for (const t of ['$2000', '1 200 €', '500 dollars', 'USD 40', '£300', 'US$3k', '20 euros']) assert.ok(isMoney(t), t);
+  for (const t of ['40 tons of wheat', '3 tons', '25 kg', '20%', '300 croissants', '12 pounds']) assert.ok(!isMoney(t), t);
+});

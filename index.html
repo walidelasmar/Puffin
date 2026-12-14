@@ -14,8 +14,9 @@
     color-scheme: light;
     --navy:#1E266D; --navy-soft:rgba(30,38,109,.5); --violet:#6A17E8;
     --lavender:#DAC5F9; --lavender-wash:#F6F1FE; --line:#E6DDF7;
-    --timing:#00E6DE; --value:#1791FF; --division:#FF8F6C; --error:#FF7F97;
-    --ink:var(--navy); --rule:#00077D; --classify:#6A17E8; --row-line:#E9E9EE; --bar:#40CFFF; --accent:#40CFFF; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
+    /* The labels under the text box, and the capsules they stand for */
+    --home:#00077D; --account:#322CC3; --dependency:#6A17E8; --value:#FF8F6C; --money:#00E6DE; --timing:#40CFFF; --error:#FF7F97;
+    --ink:var(--navy); --rule:#00077D; --row-line:#E9E9EE; --bar:#40CFFF; --accent:#40CFFF; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
   }
   * { box-sizing: border-box; min-width: 0; }
   body { margin:0; font:300 17px/1.55 Avenir, "Avenir Next", "Nunito Sans", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
@@ -152,10 +153,11 @@
     -webkit-box-decoration-break:clone; box-decoration-break:clone; transition: background-color .25s; }
   .cap.timing { background:var(--timing); }
   .cap.value { background:var(--value); }
-  .cap.division { background:var(--division); }
-  .cap.category, .cap.account { background:var(--classify); }
+  .cap.value.money { background:var(--money); }
+  .cap.division { background:var(--home); }
+  .cap.category, .cap.account { background:var(--account); }
   /* Dependency: one capsule for the whole path; long ones show 20 characters, hover shows all */
-  .cap.dependency { background:var(--classify); cursor:default; }
+  .cap.dependency { background:var(--dependency); cursor:default; }
   .cap.dependency .mid { display:none; }
   .cap.dependency.abbr .tail::before { content:'...'; }
   .cap.division::after, .cap.category::after, .cap.account::after { content:''; display:inline-block; width:0; height:0; margin-left:6px; vertical-align:2px;
@@ -166,7 +168,7 @@
   .menu button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-size:15px; font-weight:400; color:var(--navy);
     background:none; border:0; border-radius:6px; padding:9px 10px; cursor:pointer; }
   .menu button:hover, .menu button:focus-visible { background:var(--lavender-wash); outline:none; }
-  .menu button .tick { width:16px; flex:none; color:var(--division); font-weight:700; }
+  .menu button .tick { width:16px; flex:none; color:var(--home); font-weight:700; }
   .menu button[aria-selected="true"] { font-weight:600; background:var(--lavender-wash); }
   .menu .none { padding:9px 10px; font-size:14px; color:var(--muted); }
   .cap.error { background:var(--error); }
@@ -177,11 +179,12 @@
   .ind { display:flex; align-items:center; gap:8px; color:var(--faint); transition: color .2s; }
   .ind svg { width:20px; height:20px; flex:none; }
   /* A label lights up in its colour, pictogram included, once the text contains it */
-  #indTiming.on { color:var(--timing); }
+  #indHome.on { color:var(--home); }
+  #indAccount.on { color:var(--account); }
+  #indDependency.on { color:var(--dependency); }
   #indValue.on { color:var(--value); }
-  #indDivision.on { color:var(--division); }
-  #indAccount.on { color:var(--classify); }
-  #indDependency.on { color:var(--classify); }
+  #indMoney.on { color:var(--money); }
+  #indTiming.on { color:var(--timing); }
   .menu .sect { font-size:12px; font-weight:700; color:var(--muted); padding:8px 10px 4px; border-top:1px solid var(--line); margin-top:4px; }
   .menu .warn { padding:10px 12px 6px; font-size:14px; font-weight:600; color:var(--navy); max-width:300px; }
   .menu .warn-row { display:flex; justify-content:flex-end; gap:8px; padding:6px 6px 4px; }
@@ -282,11 +285,12 @@
        data-placeholder="Describe a monetary or non-monetary trend, e.g. &quot;I have paid a rent $500/month since December 2025. The rent is set to increase by 20% in January 2027.&quot;"></div>
 
   <div class="indicators" aria-live="polite">
-    <div class="ind" id="indTiming"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Timing</span></div>
-    <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/></svg><span>Value</span></div>
-    <div class="ind" id="indDivision"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Division</span></div>
+    <div class="ind" id="indHome"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Home</span></div>
     <div class="ind" id="indAccount"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12.5" rx="2"/><path d="M3 10.5h18M7 15h4"/></svg><span>Account</span></div>
     <div class="ind" id="indDependency"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/><circle cx="20.5" cy="12" r="2.2" fill="currentColor"/><path d="M6.5 12h9.5M13 8.8l3.2 3.2-3.2 3.2"/></svg><span>Dependency</span></div>
+    <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/></svg><span>Value</span></div>
+    <div class="ind" id="indMoney"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19"/><path d="M16.5 6.5c-.8-1.3-2.5-2-4.5-2-2.6 0-4.5 1.4-4.5 3.4 0 4.6 9.5 2.6 9.5 7.6 0 2-2 3.5-5 3.5-2.3 0-4.1-.9-5-2.4"/></svg><span>Money</span></div>
+    <div class="ind" id="indTiming"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Timing</span></div>
   </div>
   <div id="notice" class="notice" hidden></div>
 
@@ -358,7 +362,7 @@
   import { formatQuantity } from './src/definition.js';
   import { previewFlows } from './src/schedule.js';
   import { interpret } from './src/interpret.js';
-  import { findSpans, isRecognized, locateSpans, widenValues, isName } from './src/indicators.js';
+  import { findSpans, isRecognized, locateSpans, widenValues, isName, isMoney } from './src/indicators.js';
   import { applyEdit, pin, compose, toHTML, numberRange, inNumber } from './src/capsules.js';
   import { ACCOUNT_TYPES, defaultDivisions, sortAccounts, nextNumber } from './src/accounts.js';
   import { parseCsv, accountsFromRows } from './src/qbo-import.js';
@@ -432,15 +436,19 @@
   function draw(sel = getSel()) {
     refreshChain();
     capsules = compose(pinned, autoSpans());
+    for (const c of capsules) c.money = c.kind === 'value' && isMoney(text.slice(c.start, c.end));   // drawn in the Money colour
     const html = toHTML(text, capsules, activeId);
     if (editor.innerHTML !== html) { editor.innerHTML = html; if (document.activeElement === editor) setSel(sel); }
     const live = capsules.filter((c) => c.status !== 'error' && text.slice(c.start, c.end).trim());
     $('indTiming').classList.toggle('on', live.some((c) => c.kind === 'timing'));
     $('indValue').classList.toggle('on', live.some((c) => c.kind === 'value'));
+    // Money: a financial trend, i.e. an amount in a currency (or Claude read the unit as one)
+    const r = results.get(text);
+    $('indMoney').classList.toggle('on', live.some((c) => c.money) || !!(r && r.movements && r.movements.some((m) => /^[A-Z]{3}$/.test(m.definition?.unit || ''))));
     // Division: a division that is in the Chart of Accounts. Account: that division, plus a
     // category and an account that belong to it. Anything inconsistent greys them out again.
     const ok = (kind) => pinned.some((p) => p.kind === kind && p.status !== 'error');
-    $('indDivision').classList.toggle('on', ok('division'));
+    $('indHome').classList.toggle('on', ok('division'));
     $('indAccount').classList.toggle('on', ok('division') && ok('category') && ok('account'));
     $('indDependency').classList.toggle('on', pinned.some((p) => p.kind === 'dependency' && p.status !== 'error' && p.segs.at(-1)?.kind === 'trend'));
     drawTable();

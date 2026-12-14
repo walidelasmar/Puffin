@@ -283,3 +283,10 @@ export function withNames(spans, nameSpans) {
   const kept = spans.filter((s) => !nameSpans.some((n) => s.start < n.end && n.start < s.end));
   return [...kept, ...nameSpans].sort((a, b) => a.start - b.start);
 }
+
+const MONEY = new RegExp(`(?:${SYM})|(?<![\\p{L}\\p{N}])(?:${alt(CODES)}|${alt(CURRENCY_WORDS.filter((w) => !/^pounds?$/.test(w)))})(?![\\p{L}\\p{N}])`, 'iu');
+
+/** Is this value an amount of money ("$2000", "1 200 €", "500 dollars", "USD 40")? Pounds could be weight, so "£" counts but "pounds" doesn't. */
+export function isMoney(text) {
+  return MONEY.test(String(text ?? ''));
+}

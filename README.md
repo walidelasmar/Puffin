@@ -26,27 +26,36 @@ Type a description such as:
 
 > I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027.
 
-As you type, the words that say **when** are wrapped in turquoise capsules (`#00E6DE`) and the words that say **how much** in blue capsules (`#1791FF`). A value capsule always holds its unit too: "3 tons", "$2000", "300 croissants". The app uses one unit at a time, and it can be anything (a currency, a weight, a length, items...).
+As you type, the words that say **when** are wrapped in Timing capsules (`#40CFFF`) and the words that say **how much** in Value capsules (`#FF8F6C`), or Money capsules (`#00E6DE`) for amounts in a currency. A value capsule always holds its unit too: "3 tons", "$2000", "300 croissants". The app uses one unit at a time, and it can be anything (a currency, a weight, a length, items...).
 
 - **Click a capsule** to change it. In a value capsule only the number is selected and edited; the unit stays ("3 tons" → "250 tons"). If the new value can't be understood 2 seconds after you stop typing in it, the capsule turns pink (`#FF7F97`).
 - **Backspace right after a capsule, or Delete right before it,** erases it like normal text, one character at a time. The capsule disappears, and a new one is drawn whenever the remaining words still read as a value or a timing ("3 tons" → "3 ton" → "3").
 
 The trend's name is editable, and the cursor starts there when a trend opens (Tab to it selects all of it); press Enter to move to the text box.
 
-Under the text box, five labels each have a pictogram: **Timing** (a clock), **Value** (a weight), **Division** (a house, `#FF8F6C`), **Account** (a credit card) and **Dependency** (two dots joined by an arrow). A label and its pictogram turn from grey to their colour when the text contains them; Account and Dependency are not used yet.
+Under the text box, six labels, each with a pictogram, light up in their colour when the text declares what they stand for; the capsules for it use the same colour:
+
+| Label | Pictogram | Colour | Lights up when / capsules |
+|---|---|---|---|
+| **Home** | a house | `#00077D` | a division is declared; division capsules |
+| **Account** | a credit card | `#322CC3` | a division, category and account that fit together are declared; category and account capsules |
+| **Dependency** | two dots joined by an arrow | `#6A17E8` | a dependency ending with a trend is declared; dependency capsules |
+| **Value** | a weight | `#FF8F6C` | the text gives a quantity; value capsules that aren't money |
+| **Money** | a dollar sign | `#00E6DE` | the trend is financial: an amount in a currency (`$2000`, `1 200 €`, `500 dollars`), or Claude reads its unit as a currency; money value capsules |
+| **Timing** | a clock | `#40CFFF` | the text says when; timing capsules |
 
 To classify a trend against the Chart of Accounts, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
 
-- first the **divisions**: the pick replaces the `/` and goes in a coral capsule (`#FF8F6C`), and **Division** turns on;
-- then that division's **categories** (the QBO account types), in a `#6A17E8` capsule;
-- then that category's **accounts**, in a `#6A17E8` capsule. With a division, a category and an account that fit together, **Account** turns `#6A17E8`.
+- first the **divisions**: the pick replaces the `/` and goes in a Home-coloured capsule (`#00077D`), and **Home** turns on;
+- then that division's **categories** (the QBO account types), in an Account-coloured capsule (`#322CC3`);
+- then that category's **accounts**, in an Account-coloured capsule. With a division, a category and an account that fit together, **Account** turns on.
 - With all three declared, **/** shows "Classification already established. Create a dependency instead?" with **Cancel** (keeps the `/`; Escape) and **Yes** (turns the `/` into `d/` and opens the dependency list; Enter) instead of a list.
 
 A category or an account picked right after the capsule before it keeps the `/` between them (`Puffin New York/Expenses/Rent & Lease`); picked elsewhere, it replaces the `/`. Letters typed after a `/` narrow the list; arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
 
-Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one turns it back into plain text. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Division** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Chart of Accounts.
+Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one turns it back into plain text. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Home** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Chart of Accounts.
 
-To declare that the trend depends on another trend, type **d/** (at the start of a word). The list shows the divisions, then the trends that have no division. After a division, **/** lists that division's categories, then its trends with no category; after a category, **/** lists the trends in that category. Every pick joins one `#6A17E8` capsule, with the `/` kept between levels (`Puffin New York/Expenses/NY shop rent`), and **Dependency** turns `#6A17E8` once it ends with a trend. A capsule longer than 20 characters shows its start and end with `...` in the middle (`Puffin Ne...hop rent`); hovering shows all of it. Backspace right after it removes its last level, one per stroke. It is saved with the trend; it turns pink if a division, category or trend in it no longer exists, moved or was renamed. A trend never appears in its own list.
+To declare that the trend depends on another trend, type **d/** (at the start of a word). The list shows the divisions, then the trends that have no division. After a division, **/** lists that division's categories, then its trends with no category; after a category, **/** lists the trends in that category. Every pick joins one Dependency-coloured capsule (`#6A17E8`), with the `/` kept between levels (`Puffin New York/Expenses/NY shop rent`), and **Dependency** turns on once it ends with a trend. A capsule longer than 20 characters shows its start and end with `...` in the middle (`Puffin Ne...hop rent`); hovering shows all of it. Backspace right after it removes its last level, one per stroke. It is saved with the trend; it turns pink if a division, category or trend in it no longer exists, moved or was renamed. A trend never appears in its own list.
 
 | Date | Value |
 |---|---|
