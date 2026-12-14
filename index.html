@@ -107,7 +107,6 @@
   #trendTable td.act, #trendTable th.act { width:80px; padding-left:0; text-align:right; white-space:nowrap; }
   #trendTable td.act .mini + .mini { margin-left:4px; }
   .mini.copy { border:0; background:none; }
-  .div-head [data-tip]:hover::after, .div-head [data-tip]:focus-visible::after { bottom:auto; top:calc(100% + 6px); }   /* below: the card's edge would cut it
   .mini.copy:hover { background:var(--accent); color:var(--accent-foreground); }
   .sig-grid { display:grid; grid-template-columns:repeat(3, 16px); gap:5px 8px; color:var(--unlit); }
   .sig-grid svg { width:16px; height:16px; display:block; }
@@ -255,8 +254,9 @@
   .mini.trash { border:0; background:none; color:var(--destructive); }
   .mini.trash:hover { background:hsl(0 84.2% 60.2% / .1); }
   /* Tooltip (Cuckoo tooltip: popover style) */
-  [data-tip]:hover::after, [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; right:0; bottom:calc(100% + 6px); background:var(--card); color:var(--foreground);
-    border:1px solid var(--border); box-shadow:var(--shadow-md); font-size:14px; font-weight:400; white-space:nowrap; padding:6px 12px; border-radius:var(--radius-md); pointer-events:none; z-index:1; }
+  /* Drawn once at page level (not inside the button), so no row, card or pane can cut it off */
+  #tip { position:fixed; left:0; top:0; background:var(--card); color:var(--foreground); border:1px solid var(--border); box-shadow:var(--shadow-md);
+    font-size:14px; font-weight:400; white-space:nowrap; padding:6px 12px; border-radius:var(--radius-md); pointer-events:none; z-index:1000; }
   /* Click any division name or account field to edit it */
   .coa [contenteditable], .div-name[contenteditable] { cursor:text; border-radius:4px; outline:none; }
   .coa td[contenteditable]:hover { background:var(--muted); }
@@ -1909,6 +1909,28 @@
   window.addEventListener('hashchange', showPage);
   showPage();
   draw(null);
+</script>
+<div id="tip" role="tooltip" hidden></div>
+<script>
+  // Tooltips for every [data-tip]: shown above the element (below if there is no room), kept inside the window.
+  (() => {
+    const tip = document.getElementById('tip');
+    let on = null;
+    const show = (target) => {
+      on = target; tip.textContent = target.dataset.tip; tip.hidden = false;
+      const r = target.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 6;
+      let x = r.right - w, y = r.top - h - gap;
+      if (y < 4) y = r.bottom + gap;
+      x = Math.max(4, Math.min(x, innerWidth - w - 4));
+      tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    };
+    const hide = () => { on = null; tip.hidden = true; };
+    document.addEventListener('mouseover', (e) => { const t = e.target.closest?.('[data-tip]'); if (t && t !== on) show(t); else if (!t && on) hide(); });
+    document.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-tip]'); if (t && t.matches(':focus-visible')) show(t); else hide(); });
+    document.addEventListener('focusout', hide);
+    document.addEventListener('mousedown', hide);
+    addEventListener('scroll', hide, true);
+  })();
 </script>
 </body>
 </html>
