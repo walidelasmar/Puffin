@@ -44,6 +44,8 @@ Under the text box, six labels, each with a pictogram, light up in their colour 
 | **Money** | a dollar sign | `#00E6DE` | the trend is financial: an amount in a currency (`$2000`, `1 200 €`, `500 dollars`), or Claude reads its unit as a currency; money value capsules |
 | **Timing** | a clock | `#40CFFF` | the text says when; timing capsules |
 
+The trend's name is shown in `#00077D`. The bar chart's bars follow the same colours: `#00E6DE` (Money) for a financial trend, `#FF8F6C` (Value) for other quantities.
+
 To classify a trend against the Chart of Accounts, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
 
 - first the **divisions**: the pick replaces the `/` and goes in a Home-coloured capsule (`#00077D`), and **Home** turns on;

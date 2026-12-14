@@ -16,7 +16,7 @@
     --lavender:#DAC5F9; --lavender-wash:#F6F1FE; --line:#E6DDF7;
     /* The labels under the text box, and the capsules they stand for */
     --home:#00077D; --account:#322CC3; --dependency:#6A17E8; --value:#FF8F6C; --money:#00E6DE; --timing:#40CFFF; --error:#FF7F97;
-    --ink:var(--navy); --rule:#00077D; --row-line:#E9E9EE; --bar:#40CFFF; --accent:#40CFFF; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
+    --ink:var(--navy); --rule:#00077D; --row-line:#E9E9EE; --accent:#40CFFF; --muted:#5B6191; --faint:#A9ADC9; --neg:#B4235A; --bg:#fff;
   }
   * { box-sizing: border-box; min-width: 0; }
   body { margin:0; font:300 17px/1.55 Avenir, "Avenir Next", "Nunito Sans", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
@@ -138,7 +138,7 @@
   .card .row .spacer { flex:1; }
 
   /* Editable trend name */
-  #title { color: var(--accent); font-size: 40px; font-weight: 300; line-height: 1.1; margin: 0 0 22px; letter-spacing: -0.005em;
+  #title { color: var(--home); font-size: 40px; font-weight: 300; line-height: 1.1; margin: 0 0 22px; letter-spacing: -0.005em;
     padding: 2px 0; border-bottom: 1px dashed transparent; outline: none; overflow-wrap: anywhere; cursor: text; }
   #title:hover { border-bottom-color: var(--faint); }
   #title:focus { border-bottom: 1px solid var(--accent); }
@@ -213,7 +213,9 @@
   .chart .grid { stroke:var(--line); stroke-width:1; }
   .chart .zero { stroke:var(--faint); stroke-width:1; }
   .chart .tick { fill:var(--muted); font-size:12px; font-weight:400; }
-  .chart .bar { fill:var(--bar); }
+  /* Bars: Money colour for a financial trend, Value colour for other quantities */
+  .chart .bar { fill:var(--value); }
+  #result.money .chart .bar { fill:var(--money); }
   .chart .bar.dim { opacity:.35; }
   .chart .hit { fill:transparent; cursor:default; }
   .tip { position:absolute; pointer-events:none; background:var(--navy); color:#fff; font-size:13px; font-weight:400; line-height:1.35;
@@ -444,7 +446,9 @@
     $('indValue').classList.toggle('on', live.some((c) => c.kind === 'value'));
     // Money: a financial trend, i.e. an amount in a currency (or Claude read the unit as one)
     const r = results.get(text);
-    $('indMoney').classList.toggle('on', live.some((c) => c.money) || !!(r && r.movements && r.movements.some((m) => /^[A-Z]{3}$/.test(m.definition?.unit || ''))));
+    const money = live.some((c) => c.money) || !!(r && r.movements && r.movements.some((m) => /^[A-Z]{3}$/.test(m.definition?.unit || '')));
+    $('indMoney').classList.toggle('on', money);
+    $('result').classList.toggle('money', money);
     // Division: a division that is in the Chart of Accounts. Account: that division, plus a
     // category and an account that belong to it. Anything inconsistent greys them out again.
     const ok = (kind) => pinned.some((p) => p.kind === kind && p.status !== 'error');
