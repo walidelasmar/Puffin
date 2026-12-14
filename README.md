@@ -40,11 +40,13 @@ To classify a trend against the Chart of Accounts, type **/** (at the start of a
 - first the **divisions**: the pick replaces the `/` and goes in a coral capsule (`#FF8F6C`), and **Division** turns on;
 - then that division's **categories** (the QBO account types), in a `#6A17E8` capsule;
 - then that category's **accounts**, in a `#6A17E8` capsule. With a division, a category and an account that fit together, **Account** turns `#6A17E8`.
-- With all three declared, **/** shows "Classification already established. Create a dependency instead?" with **Cancel** (keeps the `/`; Escape) and **Yes** (turns the `/` into `d/`; Enter) instead of a list.
+- With all three declared, **/** shows "Classification already established. Create a dependency instead?" with **Cancel** (keeps the `/`; Escape) and **Yes** (turns the `/` into `d/` and opens the dependency list; Enter) instead of a list.
 
 A category or an account picked right after the capsule before it keeps the `/` between them (`Puffin New York/Expenses/Rent & Lease`); picked elsewhere, it replaces the `/`. Letters typed after a `/` narrow the list; arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
 
 Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one turns it back into plain text. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Division** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Chart of Accounts.
+
+To declare that the trend depends on another trend, type **d/** (at the start of a word). The list shows the divisions, then the trends that have no division. After a division, **/** lists that division's categories, then its trends with no category; after a category, **/** lists the trends in that category. Every pick joins one `#6A17E8` capsule, with the `/` kept between levels (`Puffin New York/Expenses/NY shop rent`), and **Dependency** turns `#6A17E8` once it ends with a trend. A capsule longer than 20 characters shows its start and end with `...` in the middle (`Puffin Ne...hop rent`); hovering shows all of it. Backspace right after it removes its last level, one per stroke. It is saved with the trend; it turns pink if a division, category or trend in it no longer exists, moved or was renamed. A trend never appears in its own list.
 
 | Date | Value |
 |---|---|

@@ -105,7 +105,22 @@ export function compose(pinned, autoSpans) {
   return [...pinned, ...auto].sort((a, b) => a.start - b.start);
 }
 
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Longest a dependency capsule shows; longer ones lose their middle to "...". */
+export const SHOW_MAX = 20;
+
+/**
+ * How a dependency capsule's text is shown: all of it, or [head, middle, tail]
+ * where the middle is hidden and "..." stands in for it, so that head + "..." +
+ * tail is SHOW_MAX characters. The full text stays in the editor, so the caret
+ * and the text model are unchanged; only what is shown is shorter.
+ */
+export function abbreviate(t, max = SHOW_MAX) {
+  if (t.length <= max) return null;
+  const keep = max - 3, head = Math.ceil(keep / 2), tail = keep - head;
+  return [t.slice(0, head), t.slice(head, t.length - tail), t.slice(t.length - tail)];
+}
 
 /** HTML for the editor: plain text with capsules wrapped in spans. */
 export function toHTML(text, capsules, activeId = null) {
@@ -115,7 +130,16 @@ export function toHTML(text, capsules, activeId = null) {
     if (c.start < i) continue;
     html += esc(text.slice(i, c.start));
     const cls = ['cap', c.kind, c.status === 'error' ? 'error' : '', c.id === activeId ? 'active' : ''].filter(Boolean).join(' ');
-    html += `<span class="${cls}" data-id="${c.id}">${esc(text.slice(c.start, c.end))}</span>`;
+    const t = text.slice(c.start, c.end);
+    if (c.kind === 'dependency') {
+      // the hidden middle is skipped by the caret; hover shows it all
+      const ab = abbreviate(t);
+      html += ab
+        ? `<span class="${cls} abbr" data-id="${c.id}" title="${esc(t)}"><span>${esc(ab[0])}</span><span class="mid">${esc(ab[1])}</span><span class="tail">${esc(ab[2])}</span></span>`
+        : `<span class="${cls}" data-id="${c.id}" title="${esc(t)}">${esc(t)}</span>`;
+    } else {
+      html += `<span class="${cls}" data-id="${c.id}">${esc(t)}</span>`;
+    }
     i = c.end;
   }
   html += esc(text.slice(i));
