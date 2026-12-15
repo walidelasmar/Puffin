@@ -42,7 +42,7 @@ Under the text box, six labels, each with a pictogram, light up in their colour 
 
 | Label | Pictogram | Colour | Lights up when / capsules |
 |---|---|---|---|
-| **Home** | a house | `#00077D` | a division is declared; division capsules |
+| **Division** | a house | `#00077D` | a division is declared; division capsules |
 | **Account** | a credit card | `#322CC3` | a division, category and account that fit together are declared; category and account capsules |
 | **Dependency** | two dots joined by an arrow | `#6A17E8` | a dependency ending with a trend is declared; dependency capsules |
 | **Value** | a weight | `#FF8F6C` | the text gives a quantity; value capsules that aren't money |
@@ -53,14 +53,14 @@ The trend's name is shown in `#00077D`. The bar chart's bars follow the same col
 
 To classify a trend against the Divisions page, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
 
-- first the **divisions**: the pick replaces the `/` and goes in a Home-coloured capsule (`#00077D`), and **Home** turns on;
+- first the **divisions**: the pick replaces the `/` and goes in a Home-coloured capsule (`#00077D`), and **Division** turns on;
 - then that division's **categories** (the QBO account types), in an Account-coloured capsule (`#322CC3`);
 - then that category's **accounts**, in an Account-coloured capsule. With a division, a category and an account that fit together, **Account** turns on.
 - With all three declared, **/** shows "Classification already established. Create a dependency instead?" with **Cancel** (keeps the `/`; Escape) and **Yes** (turns the `/` into `d/` and opens the dependency list; Enter) instead of a list.
 
 A category or an account picked right after the capsule before it keeps the `/` between them (`Puffin New York/Expenses/Rent & Lease`); picked elsewhere, it replaces the `/`. Letters typed after a `/` narrow the list; arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
 
-Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one (or Delete right before it) deletes it in one stroke; the `/` around it stays and goes with the next stroke. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Home** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Divisions page.
+Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one (or Delete right before it) deletes it in one stroke; the `/` around it stays and goes with the next stroke. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Division** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Divisions page.
 
 To declare that the trend depends on another trend, type **d/** (at the start of a word). The list shows the divisions, then the trends that have no division. After a division, **/** lists that division's categories, then its trends with no category; after a category, **/** lists the trends in that category. Every pick joins one Dependency-coloured capsule (`#6A17E8`), with the `/` kept between levels (`Puffin New York/Expenses/NY shop rent`), and **Dependency** turns on once it ends with a trend. A capsule longer than 40 characters shows its start and end with `...` in the middle (`Puffin San Francisc...rent and utilities`); hovering shows all of it. Backspace right after it removes its last level, one per stroke. It is saved with the trend; it turns pink if a division, category or trend in it no longer exists, moved or was renamed. A trend never appears in its own list.
 
@@ -82,6 +82,8 @@ A root's quantities count as they are (a cost of $2,000 counts as 2000); the tre
 It works the same for other quantities: "We deliver 40 tons of wheat at the end of every quarter" gives −40 t of wheat on 31 Dec, 31 Mar, 30 Jun…
 
 ## How it works
+
+**Joined classification capsules.** A category picked with "/" right after a division joins it in one capsule of the Division colour, "/" between them: [Puffin New York/Expenses]. An account picked right after that category joins the same capsule: [Puffin New York/Expenses/Rent & Lease]. A category declared on its own (not right after the division) keeps its own capsule, and an account picked right after it joins that one: [Expenses/Rent & Lease]. Each name inside still opens its own list when clicked, and Backspace removes the last level together with the "/" before it.
 
 **Money comes first.** Whenever a description makes it possible to compute a financial trend, that is the trend's end result; non-financial quantities are only intermediate steps. "Puffin New York produces 1000 pizzas per month, which bring a revenue of $20 each" is worked out as 1000 pizzas × $20 and projects a revenue of $20,000 a month. The same goes for costs ("40 tons of wheat a month at €300 a ton" → €12,000 a month out) and wages (staff × hours × hourly rate). A later change in the quantity or the price is applied to the amount. A non-financial trend is projected only when no money can be computed from the text. Trends saved before this rule are read again once, the next time they are opened.
 

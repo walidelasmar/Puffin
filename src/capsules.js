@@ -122,14 +122,40 @@ export function abbreviate(t, max = SHOW_MAX) {
   return [t.slice(0, head), t.slice(head, t.length - tail), t.slice(t.length - tail)];
 }
 
+/**
+ * Classification capsules written one after the other with a "/" between them
+ * ([division]/[category], [category]/[account], [division]/[category]/[account])
+ * are shown as ONE capsule, in the colour of its first level. Each piece stays its
+ * own capsule underneath (clicking it lists its level); only the look is joined.
+ */
+const CHAIN_KINDS = ['division', 'category', 'account'];
+export function chainLinks(text, capsules) {
+  const next = new Map(), group = new Map();
+  for (let k = 0; k < capsules.length; k++) {
+    const c = capsules[k], n = capsules[k + 1];
+    const ci = CHAIN_KINDS.indexOf(c.kind);
+    if (ci < 0 || !n || CHAIN_KINDS.indexOf(n.kind) !== ci + 1 || n.start !== c.end + 1 || text[c.end] !== '/') continue;
+    next.set(c, n);
+  }
+  for (const c of capsules) {
+    if ([...next.values()].includes(c) || !next.has(c)) continue;      // only group heads
+    for (let x = c; x; x = next.get(x)) group.set(x, c.kind);
+  }
+  return { next, group };
+}
+
 /** HTML for the editor: plain text with capsules wrapped in spans. */
 export function toHTML(text, capsules, activeId = null) {
   let html = '';
   let i = 0;
+  const { next, group } = chainLinks(text, capsules);
+  const joinedLeft = new Set(next.values());
   for (const c of capsules) {
     if (c.start < i) continue;
     html += esc(text.slice(i, c.start));
-    const cls = ['cap', c.kind, c.money ? 'money' : '', c.status === 'error' ? 'error' : '', c.id === activeId ? 'active' : ''].filter(Boolean).join(' ');
+    const g = group.get(c);
+    const cls = ['cap', c.kind, c.money ? 'money' : '', c.status === 'error' ? 'error' : '', c.id === activeId ? 'active' : '',
+      g ? `in-${g}` : '', joinedLeft.has(c) ? 'join-l' : '', next.has(c) ? 'join-r' : ''].filter(Boolean).join(' ');
     const t = text.slice(c.start, c.end);
     if (c.kind === 'dependency') {
       // the hidden middle is skipped by the caret; hover shows it all
@@ -141,6 +167,10 @@ export function toHTML(text, capsules, activeId = null) {
       html += `<span class="${cls}" data-id="${c.id}">${esc(t)}</span>`;
     }
     i = c.end;
+    if (next.has(c)) {                         // the "/" inside a joined capsule
+      html += `<span class="cap-join in-${g}">/</span>`;
+      i = c.end + 1;
+    }
   }
   html += esc(text.slice(i));
   // A trailing newline needs something after it to be visible in a contenteditable.

@@ -156,6 +156,13 @@
   .cap.dependency.abbr .tail::before { content:'...'; }
   .cap.division::after, .cap.category::after, .cap.account::after { content:''; display:inline-block; width:0; height:0; margin-left:6px; vertical-align:2px;
     border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #fff; }
+  /* Joined classification: [division/category/account] is one capsule in the colour of its first level */
+  .cap.in-division, .cap-join.in-division { background:var(--home); }
+  .cap.in-category, .cap-join.in-category { background:var(--account); }
+  .cap.join-r { border-top-right-radius:0; border-bottom-right-radius:0; padding-right:1px; margin-right:0; }
+  .cap.join-l { border-top-left-radius:0; border-bottom-left-radius:0; padding-left:1px; margin-left:0; }
+  .cap.join-r::after { display:none; }        /* one dropdown arrow, at the end of the joined capsule */
+  .cap-join { color:#fff; font-weight:600; padding:2px 1px; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
   .cap.error { background:var(--error); }
   .cap.active { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--foreground); cursor:text; }
 
@@ -242,7 +249,7 @@
 
   /* Divisions page: each division a card (Cuckoo card: white, border, small shadow) */
   #divisions { display:flex; flex-direction:column; gap:16px; }
-  .division { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:hidden; }
+  section.division { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:hidden; }
   .div-head { display:flex; align-items:center; gap:8px; padding:16px 16px 16px 24px; }
   .division.open .div-head { border-bottom:1px solid var(--border); }
   .division h2 { flex:1; font-size:18px; line-height:28px; font-weight:600; letter-spacing:-.01em; margin:0; color:var(--foreground); }
@@ -367,7 +374,7 @@
   </div>
 
   <div class="indicators" aria-live="polite">
-    <div class="ind" id="indHome"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Home</span></div>
+    <div class="ind" id="indHome"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Division</span></div>
     <div class="ind" id="indAccount"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.2 10H20a2 2 0 0 1 1.9 2.5l-1.5 6a2 2 0 0 1-1.9 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2"/></svg><span>Account</span></div>
     <div class="ind" id="indDependency"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/><circle cx="20.5" cy="12" r="2.2" fill="currentColor"/><path d="M6.5 12h9.5M13 8.8l3.2 3.2-3.2 3.2"/></svg><span>Dependency</span></div>
     <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/></svg><span>Value</span></div>
@@ -623,10 +630,13 @@
     if (back ? p === 0 : p >= text.length) return false;
     const dep = pinned.find((x) => x.kind === 'dependency' && (back ? x.end === p : x.start === p));
     if (dep) { dropLevel(dep); return true; }
-    // A division, category or account capsule goes in one stroke (the "/" around it stays).
+    // A division, category or account capsule goes in one stroke. If it is joined to the level
+    // before it ([division/category]), the "/" joining them goes with it; other "/" stay.
     const whole = pinned.find((x) => CHAIN.includes(x.kind) && (back ? x.start < p && p <= x.end : x.start <= p && p < x.end));
     if (whole) {
-      commit(text.slice(0, whole.start) + text.slice(whole.end), { anchor: whole.start, focus: whole.start });   // the edit drops it, after the undo step
+      const prev = pinned.find((x) => CHAIN.indexOf(x.kind) === CHAIN.indexOf(whole.kind) - 1 && x.end === whole.start - 1 && text[x.end] === '/');
+      const from = prev ? whole.start - 1 : whole.start;
+      commit(text.slice(0, from) + text.slice(whole.end), { anchor: from, focus: from });   // the edit drops it, after the undo step
       return true;
     }
     let a = back ? p - 1 : p, b = back ? p : p + 1;
