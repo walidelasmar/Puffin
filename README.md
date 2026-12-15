@@ -43,7 +43,7 @@ Under the text box, six labels, each with a pictogram, light up in their colour 
 | Label | Pictogram | Colour | Lights up when / capsules |
 |---|---|---|---|
 | **Division** | a house | `#00077D` | a division is declared; division capsules |
-| **Account** | a credit card | `#322CC3` | a division, category and account that fit together are declared; category and account capsules |
+| **Account** | a credit card | `#00077D` (same as Division) | a division, category and account that fit together are declared; category and account capsules |
 | **Dependency** | two dots joined by an arrow | `#6A17E8` | a dependency ending with a trend is declared; dependency capsules |
 | **Value** | a weight | `#FF8F6C` | the text gives a quantity; value capsules that aren't money |
 | **Money** | a dollar sign | `#00E6DE` | the trend is financial: an amount in a currency (`$2000`, `1 200 €`, `500 dollars`), or Claude reads its unit as a currency; money value capsules |
