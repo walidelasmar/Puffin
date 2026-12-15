@@ -165,9 +165,8 @@
   .cap.join-r::after { display:none; }        /* one dropdown arrow, at the end of the joined capsule */
   .cap-join { color:#fff; font-weight:600; padding:2px 1px; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
   /* Inter-division: the other end of the trend, "->" included; white inside, Division-coloured outline */
-  .cap.counterpart { background:#fff; color:var(--home); box-shadow:inset 0 0 0 1.5px var(--home); cursor:default;
+  .cap.counterpart { background:#fff; color:var(--home); box-shadow:inset 0 0 0 1.5px var(--home); cursor:default; font-weight:400;
     font-variant-ligatures:none; font-feature-settings:"calt" 0, "liga" 0; }
-  .cap.counterpart .arrow { white-space:nowrap; }
   .cap.counterpart.error { background:#fff; color:var(--error); box-shadow:inset 0 0 0 1.5px var(--error); }
   .cap.error { background:var(--error); }
   .cap.active { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--foreground); cursor:text; }
@@ -918,10 +917,10 @@
   // and "/" after a category opens its accounts. All of it, "->" included, is one capsule,
   // white with a Division-coloured outline: [->Puffin San Francisco/Expenses/Rent & Lease].
   // Backspace right after it removes the last level.
-  const CP = /(?:^|\s)(->)([^\n/]{0,40})$/u;
+  const CP = /(?:^|\s)(→)([^\n/]{0,40})$/u;          // "->" is turned into "→" as it is typed
   const CP_WARN = 'Looks like you want to create an inter-division transaction, but this trend does not seem financial!';
   let autoSlash = -1;        // where the "/" Puffin added after a division pick sits
-  const cpText = (segs) => `->${segs.map((x) => x.name).join('/')}`;
+  const cpText = (segs) => `→${segs.map((x) => x.name).join('/')}`;
   function cpCapsule(start, segs) {
     return { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, start, end: start + cpText(segs).length, kind: 'counterpart', segs, status: 'ok', edited: false, prefix: 0, suffix: 0 };
   }
@@ -944,10 +943,15 @@
     return c.segs.every((x, i) => cpOptions(c.segs.slice(0, i)).some((o) => o.kind === x.kind && isName(x.name, [o.name])));
   }
   function checkCp(s) {
+    // "->" just typed: it becomes an arrow (the edit comes back here with "→")
+    if (text.slice(0, s.focus).endsWith('->') && !pinned.some((p) => p.start < s.focus && s.focus - 2 < p.end)) {
+      commit(text.slice(0, s.focus - 2) + '→' + text.slice(s.focus), { anchor: s.focus - 1, focus: s.focus - 1 });
+      return true;
+    }
     const before = text.slice(0, s.focus);
     let m = before.match(CP), k, segs, start, q;
     if (m) {
-      start = k = s.focus - m[2].length - 2;                          // where "->" starts
+      start = k = s.focus - m[2].length - 1;                          // where "→" is
       if (pinned.some((p) => p.start < s.focus && start < p.end)) return false;
       segs = []; q = m[2];
       if (k === slashDismissed) { hideMenu(); return true; }
