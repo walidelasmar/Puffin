@@ -13,7 +13,7 @@ A navy navigation pane on the left holds the app's pages: **Divisions** (org-cha
 A trend opens in the **Trend Builder**, a pane that slides in from the right over the page, which greys out behind it. Next to the trend's name:
 
 - **Undo** (curved arrow) is grey until you change the name or the description. Clicking it puts both back as they were when you opened the trend.
-- **Cash / credit**: the switch in the lower left corner of the text box says whether the trend is a cash transaction (left, paper-dollar pictogram, "Cash transactions") or a credit transaction (right, card pictogram, "Credit transactions"); a new trend always starts on cash. Hovering a pictogram names it; clicking a pictogram or the switch sets it. It is saved with the trend, counts as a change (Undo puts it back) and does not change the projection yet.
+- **Cash / credit**: the switch in the lower left corner of the text box says whether the trend is a cash transaction (left, paper-dollar pictogram, "Cash transactions") or a credit transaction (right, card pictogram, "Credit transactions"); a new trend always starts on cash. The toggle only appears once the trend is financial (the **Money** label is lit); if the amounts that made it financial are removed, it goes back to cash and hides again. Hovering a pictogram names it; clicking a pictogram or the switch sets it. It is saved with the trend, counts as a change (Undo puts it back) and does not change the projection yet.
 - **Close** (×) closes the pane straight away if nothing changed. If something changed, it asks "Save changes to *name*?" with **Cancel**, **Don't save** and **Save**. Opening another trend while there are changes asks the same.
 
 ## Divisions

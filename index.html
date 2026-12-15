@@ -357,7 +357,7 @@
   <div class="editor-box">
     <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true"
          data-placeholder="Describe a monetary or non-monetary trend, e.g. &quot;I have paid a rent $500/month since December 2025. The rent is set to increase by 20% in January 2027.&quot;"></div>
-    <div class="pay" id="pay">
+    <div class="pay" id="pay" hidden>
       <div class="pay-icons">
         <button type="button" class="pay-side" data-pay="cash" data-tip="Cash transactions" aria-label="Cash transactions"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></button>
         <button type="button" class="pay-side" data-pay="credit" data-tip="Credit transactions" aria-label="Credit transactions"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></button>
@@ -497,6 +497,21 @@
     getSelection().setBaseAndExtent(a.node, a.offset, f.node, f.offset);
   }
 
+  // Cash or credit transaction: the toggle in the text box's corner. Saved with the trend.
+  // Shown only once the trend is financial (Money lit); if it stops being financial it goes back to cash and hides.
+  let payment = 'cash';
+  function setPayment(p) {
+    payment = p === 'credit' ? 'credit' : 'cash';
+    $('payToggle').setAttribute('aria-checked', String(payment === 'credit'));
+    document.querySelectorAll('.pay-side').forEach((b) => b.classList.toggle('on', b.dataset.pay === payment));
+  }
+  function showPay(money) {
+    $('pay').hidden = !money;
+    if (!money && payment !== 'cash') setPayment('cash');
+  }
+  $('payToggle').addEventListener('click', () => { setPayment(payment === 'credit' ? 'cash' : 'credit'); updateDirty(); });
+  document.querySelectorAll('.pay-side').forEach((b) => b.addEventListener('click', () => { setPayment(b.dataset.pay); updateDirty(); }));
+
   // ---------------------------------------------------------------- spans
   // Divisions, their categories and their accounts ("classes") come from the Chart of
   // Accounts. They are declared with "/" (see the chart dropdown below): their capsules
@@ -529,6 +544,7 @@
     const r = results.get(text);
     const money = live.some((c) => c.money) || !!(r && r.movements && r.movements.some((m) => /^[A-Z]{3}$/.test(m.definition?.unit || '')));
     $('indMoney').classList.toggle('on', money);
+    showPay(money);
     $('result').classList.toggle('money', money);
     // Division: a division that is in the Divisions page. Account: that division, plus a
     // category and an account that belong to it. Anything inconsistent greys them out again.
@@ -1366,16 +1382,6 @@
   function updateDirty() {
     $('undoBtn').disabled = !isDirty();
   }
-
-  // Cash or credit transaction: the toggle right of Timing. Saved with the trend.
-  let payment = 'cash';
-  function setPayment(p) {
-    payment = p === 'credit' ? 'credit' : 'cash';
-    $('payToggle').setAttribute('aria-checked', String(payment === 'credit'));
-    document.querySelectorAll('.pay-side').forEach((b) => b.classList.toggle('on', b.dataset.pay === payment));
-  }
-  $('payToggle').addEventListener('click', () => { setPayment(payment === 'credit' ? 'cash' : 'credit'); updateDirty(); });
-  document.querySelectorAll('.pay-side').forEach((b) => b.addEventListener('click', () => { setPayment(b.dataset.pay); updateDirty(); }));
 
   // Put a trend (or its saved state) into the Trend Builder.
   function load(t) {
