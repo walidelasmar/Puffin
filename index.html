@@ -139,6 +139,7 @@
 
   /* Text box (Cuckoo input: 1px input border, 6px corners, indigo focus ring) */
   .editor-box { position:relative; }
+  #editor { font-variant-ligatures:none; font-feature-settings:"calt" 0, "liga" 0; }   /* "->" stays as typed */
   #editor { min-height:170px; padding:10px 12px 52px; border:1px solid var(--input); border-radius:var(--radius-md); background:var(--card); color:var(--foreground);
     font-size:16px; line-height:1.9; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
   #editor:focus { outline:none; box-shadow:var(--focus); }
@@ -163,6 +164,11 @@
   .cap.join-l { border-top-left-radius:0; border-bottom-left-radius:0; padding-left:1px; margin-left:0; }
   .cap.join-r::after { display:none; }        /* one dropdown arrow, at the end of the joined capsule */
   .cap-join { color:#fff; font-weight:600; padding:2px 1px; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+  /* Inter-division: the other end of the trend, "->" included; white inside, Division-coloured outline */
+  .cap.counterpart { background:#fff; color:var(--home); box-shadow:inset 0 0 0 1.5px var(--home); cursor:default;
+    font-variant-ligatures:none; font-feature-settings:"calt" 0, "liga" 0; }
+  .cap.counterpart .arrow { white-space:nowrap; }
+  .cap.counterpart.error { background:#fff; color:var(--error); box-shadow:inset 0 0 0 1.5px var(--error); }
   .cap.error { background:var(--error); }
   .cap.active { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--foreground); cursor:text; }
 
@@ -538,6 +544,7 @@
   }
 
   // ---------------------------------------------------------------- drawing
+  let financial = false;      // Money lit: the trend is financial ("->" needs it)
   function draw(sel = getSel()) {
     refreshChain();
     capsules = compose(pinned, autoSpans());
@@ -551,6 +558,7 @@
     const r = results.get(text);
     const money = live.some((c) => c.money) || !!(r && r.movements && r.movements.some((m) => /^[A-Z]{3}$/.test(m.definition?.unit || '')));
     $('indMoney').classList.toggle('on', money);
+    financial = money;
     showPay(money);
     $('result').classList.toggle('money', money);
     // Division: a division that is in the Divisions page. Account: that division, plus a
@@ -630,6 +638,8 @@
     if (back ? p === 0 : p >= text.length) return false;
     const dep = pinned.find((x) => x.kind === 'dependency' && (back ? x.end === p : x.start === p));
     if (dep) { dropLevel(dep); return true; }
+    const cp = pinned.find((x) => x.kind === 'counterpart' && (back ? x.end === p : x.start === p));
+    if (cp) { dropCpLevel(cp); return true; }
     // A division, category or account capsule goes in one stroke. If it is joined to the level
     // before it ([division/category]), the "/" joining them goes with it; other "/" stay.
     const whole = pinned.find((x) => CHAIN.includes(x.kind) && (back ? x.start < p && p <= x.end : x.start <= p && p < x.end));
@@ -661,7 +671,7 @@
     const c = capsules.find((x) => x.id === span.dataset.id);
     if (!c || c.id === activeId) return;            // click inside the capsule being edited: normal caret
     if (CHAIN.includes(c.kind)) { openDivMenu(c, span); return; }
-    if (c.kind === 'dependency') return;
+    if (c.kind === 'dependency' || c.kind === 'counterpart') return;
     let p = pinned.find((x) => x.id === c.id);
     if (!p) { p = pin(c, text); pinned = [...pinned, p]; }
     activeId = p.id;
@@ -714,6 +724,7 @@
     for (const p of pinned) {
       if (CHAIN.includes(p.kind)) p.status = chainOk(p) ? 'ok' : 'error';
       else if (p.kind === 'dependency') p.status = depOk(p) ? 'ok' : 'error';
+      else if (p.kind === 'counterpart') p.status = cpOk(p) ? 'ok' : 'error';
     }
   }
   function placeMenu(rect) {
@@ -758,7 +769,7 @@
     if (menu && menu.mode === 'capsule') return;
     if (slashDismissed >= 0 && text[slashDismissed] !== '/') slashDismissed = -1;   // that "/" is gone
     const s = getSel();
-    if (s && s.anchor === s.focus && document.activeElement === editor && checkDep(s)) return;
+    if (s && s.anchor === s.focus && document.activeElement === editor && (checkCp(s) || checkDep(s))) return;
     const m = s && s.anchor === s.focus && document.activeElement === editor ? text.slice(0, s.focus).match(SLASH) : null;
     if (!m) { hideMenu(); return; }
     const k = s.focus - m[0].length;                                 // where the "/" is
@@ -900,6 +911,118 @@
     hideMenu();                     // the edit re-checked "/" before this capsule existed
   }
 
+  // ---------------------------------------------------------------- inter-division ("->")
+  // "->" at the start of a word declares the other end of a financial trend between two
+  // divisions. Not financial yet: a warning. Financial: the divisions other than this
+  // trend's own; the pick opens its categories straight away (as if "/" had been typed),
+  // and "/" after a category opens its accounts. All of it, "->" included, is one capsule,
+  // white with a Division-coloured outline: [->Puffin San Francisco/Expenses/Rent & Lease].
+  // Backspace right after it removes the last level.
+  const CP = /(?:^|\s)(->)([^\n/]{0,40})$/u;
+  const CP_WARN = 'Looks like you want to create an inter-division transaction, but this trend does not seem financial!';
+  let autoSlash = -1;        // where the "/" Puffin added after a division pick sits
+  const cpText = (segs) => `->${segs.map((x) => x.name).join('/')}`;
+  function cpCapsule(start, segs) {
+    return { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, start, end: start + cpText(segs).length, kind: 'counterpart', segs, status: 'ok', edited: false, prefix: 0, suffix: 0 };
+  }
+  function cpOptions(segs) {
+    const last = segs.at(-1);
+    if (!last) {
+      const home = classification().division;
+      return divisionNames().filter((n) => !(home && isName(n, [home.name]))).map((n) => ({ kind: 'division', name: n }));
+    }
+    if (last.kind === 'division') return ACCOUNT_TYPES.map((n) => ({ kind: 'category', name: n }));
+    if (last.kind === 'category') {
+      const d = divisionNamed(segs[0].name);
+      return d ? sortAccounts(d.accounts.filter((a) => a.type === last.name)).map((a) => ({ kind: 'account', name: a.name })) : [];
+    }
+    return [];
+  }
+  // Still true to the Divisions page, and not this trend's own division? (otherwise pink)
+  function cpOk(c) {
+    if (text.slice(c.start, c.end) !== cpText(c.segs)) return false;
+    return c.segs.every((x, i) => cpOptions(c.segs.slice(0, i)).some((o) => o.kind === x.kind && isName(x.name, [o.name])));
+  }
+  function checkCp(s) {
+    const before = text.slice(0, s.focus);
+    let m = before.match(CP), k, segs, start, q;
+    if (m) {
+      start = k = s.focus - m[2].length - 2;                          // where "->" starts
+      if (pinned.some((p) => p.start < s.focus && start < p.end)) return false;
+      segs = []; q = m[2];
+      if (k === slashDismissed) { hideMenu(); return true; }
+      if (!financial) {
+        if (q) { hideMenu(); return true; }
+        menu = { mode: 'cpwarn', level: null, slash: k, start: k, end: s.focus, items: [], pick: 0 };
+        const row = el('div', 'warn-row'), ok = el('button', 'yes', 'OK');
+        ok.type = 'button';
+        ok.addEventListener('pointerdown', (e) => e.preventDefault());          // keep the caret in the text
+        ok.addEventListener('click', () => closeDivMenu());
+        row.append(ok);
+        divMenu.replaceChildren(el('div', 'warn', CP_WARN), row);
+        divMenu.setAttribute('aria-label', 'Inter-division');
+        const r = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
+        placeMenu(r && (r.width || r.height) ? r : editor.getBoundingClientRect());
+        return true;
+      }
+    } else {
+      m = before.match(SLASH);
+      if (!m) return false;
+      k = s.focus - m[0].length;
+      const at = pinned.find((p) => p.kind === 'counterpart' && p.end === k);
+      if (!at) return false;
+      if (at.segs.at(-1).kind === 'account') { hideMenu(); return true; }      // nothing after an account
+      segs = at.segs; start = at.start; q = m[1];
+      if (k === slashDismissed) { hideMenu(); return true; }
+    }
+    q = fold(q);
+    const all = cpOptions(segs);
+    const items = q ? all.filter((o) => fold(o.name).includes(q)) : all;
+    if (q && !items.length) { hideMenu(); return true; }
+    const pick = menu && menu.mode === 'cp' && menu.slash === k ? Math.min(menu.pick, Math.max(0, items.length - 1)) : 0;
+    menu = { mode: 'cp', slash: k, start, end: s.focus, segs, items, pick };
+    const level = ['division', 'category', 'account'][segs.length];
+    divMenu.replaceChildren();
+    divMenu.setAttribute('aria-label', { division: 'Divisions', category: 'Categories', account: 'Accounts' }[level]);
+    if (!items.length) divMenu.append(el('div', 'none', level === 'division' ? 'No other divisions yet. Add them on the Divisions page.' : EMPTY.account));
+    items.forEach((o, i) => {
+      const b = el('button');
+      b.type = 'button'; b.setAttribute('role', 'option'); b.tabIndex = -1;
+      b.setAttribute('aria-selected', String(i === pick));
+      b.append(el('span', 'tick', ''), el('span', null, o.name));
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.addEventListener('click', () => chooseCp(o));
+      divMenu.append(b);
+    });
+    const r = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
+    placeMenu(r && (r.width || r.height) ? r : editor.getBoundingClientRect());
+    return true;
+  }
+  function chooseCp(o) {
+    const at = menu;
+    hideMenu();
+    editor.focus();
+    if (!at) return;
+    const segs = [...at.segs, { kind: o.kind, name: o.name }];
+    const shown = cpText(segs);
+    const end = at.start + shown.length;
+    const slash = o.kind === 'division' ? '/' : '';        // a division: its categories come straight away
+    commit(text.slice(0, at.start) + shown + slash + text.slice(at.end), { anchor: end + slash.length, focus: end + slash.length });
+    pinned = [...pinned.filter((p) => !(p.start < end && at.start < p.end)), cpCapsule(at.start, segs)];
+    autoSlash = slash ? end : -1;
+    draw({ anchor: end + slash.length, focus: end + slash.length });
+    if (slash) { slashDismissed = -1; checkSlash(); } else hideMenu();     // the edit re-checked before this capsule existed
+  }
+  function dropCpLevel(c) {
+    const segs = c.segs.slice(0, -1);
+    const shown = cpText(segs);
+    commit(text.slice(0, c.start) + shown + text.slice(c.end), { anchor: c.start + shown.length, focus: c.start + shown.length });
+    pinned = pinned.filter((p) => !(p.start < c.start + shown.length && c.start < p.end) && p.id !== c.id);
+    if (segs.length) pinned = [...pinned, cpCapsule(c.start, segs)];
+    draw({ anchor: c.start + shown.length, focus: c.start + shown.length });
+    if (segs.length) hideMenu(); else checkSlash();        // back to a bare "->": its list again
+  }
+
   // "Yes" on the warning: the "/" becomes "d/", where a dependency will be declared.
   function toDependency() {
     const at = menu;
@@ -913,7 +1036,15 @@
   function closeDivMenu(refocus = true) {
     if (!menu) { divMenu.hidden = true; return; }
     const at = menu;
-    if (at.mode === 'slash' || at.mode === 'warn' || at.mode === 'dep') slashDismissed = at.slash;
+    if (at.mode === 'cp' && at.slash === autoSlash && at.end === at.slash + 1 && text[at.slash] === '/') {
+      // the "/" Puffin added after the division: closing the list takes it back out
+      autoSlash = -1;
+      hideMenu();
+      commit(text.slice(0, at.slash) + text.slice(at.slash + 1), { anchor: at.slash, focus: at.slash });
+      if (refocus) editor.focus();
+      return;
+    }
+    if (['slash', 'warn', 'dep', 'cp', 'cpwarn'].includes(at.mode)) slashDismissed = at.slash;
     hideMenu();
     if (refocus) { editor.focus(); setSel({ anchor: at.end, focus: at.end }); }
   }
@@ -944,16 +1075,20 @@
   });
   // ... and in the text while a "/" list is open (the caret stays in the text).
   function slashKey(e) {
+    if (menu && menu.mode === 'cpwarn') {                            // Enter or Escape: OK
+      if (e.key === 'Escape' || e.key === 'Enter') { closeDivMenu(false); return true; }
+      return false;
+    }
     if (menu && menu.mode === 'warn') {                              // Enter = Yes, Escape = Cancel
       if (e.key === 'Escape') { closeDivMenu(false); return true; }
       if (e.key === 'Enter') { toDependency(); return true; }
       return false;
     }
-    if (!menu || (menu.mode !== 'slash' && menu.mode !== 'dep')) return false;
+    if (!menu || (menu.mode !== 'slash' && menu.mode !== 'dep' && menu.mode !== 'cp')) return false;
     const n = menu.items.length;
     if (e.key === 'ArrowDown' && n) { menu.pick = (menu.pick + 1) % n; }
     else if (e.key === 'ArrowUp' && n) { menu.pick = (menu.pick - 1 + n) % n; }
-    else if ((e.key === 'Enter' || e.key === 'Tab') && n) { (menu.mode === 'dep' ? chooseDep : choose)(menu.items[menu.pick]); return true; }
+    else if ((e.key === 'Enter' || e.key === 'Tab') && n) { ({ dep: chooseDep, cp: chooseCp }[menu.mode] || choose)(menu.items[menu.pick]); return true; }
     else if (e.key === 'Escape') { closeDivMenu(false); return true; }
     else return false;
     [...divMenu.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-selected', String(i === menu.pick)));
@@ -1383,8 +1518,8 @@
   }
 
   // Division capsules declared in the text, saved with the trend.
-  const declared = () => pinned.filter((p) => CHAIN.includes(p.kind) || p.kind === 'dependency').sort((a, b) => a.start - b.start)
-    .map((p) => (p.kind === 'dependency' ? { start: p.start, end: p.end, kind: p.kind, segs: p.segs } : { start: p.start, end: p.end, kind: p.kind }));
+  const declared = () => pinned.filter((p) => CHAIN.includes(p.kind) || p.kind === 'dependency' || p.kind === 'counterpart').sort((a, b) => a.start - b.start)
+    .map((p) => (p.segs ? { start: p.start, end: p.end, kind: p.kind, segs: p.segs } : { start: p.start, end: p.end, kind: p.kind }));
   const sameSpans = (a = [], b = []) => JSON.stringify(a) === JSON.stringify(b);
   function isDirty() {
     return !!current && (nameNow() !== current.name || text !== current.description || !sameSpans(declared(), current.divisions) || payment !== current.payment);
@@ -1408,6 +1543,8 @@
     pinned = (t.divisions || []).filter((d) => d.start >= 0 && d.end <= text.length && d.start < d.end)
       .map((d) => (d.kind === 'dependency' && Array.isArray(d.segs) && d.segs.length
         ? { ...depCapsule(d.start, d.segs), end: d.end }
+        : d.kind === 'counterpart' && Array.isArray(d.segs) && d.segs.length
+        ? { ...cpCapsule(d.start, d.segs), end: d.end }
         : chainCapsule(CHAIN.includes(d.kind) ? d.kind : 'division', d.start, d.end)));   // a renamed or deleted one shows pink
     undo.length = 0; redo.length = 0;
     // What Claude read when the trend was saved: reused, so opening it calls no one.
