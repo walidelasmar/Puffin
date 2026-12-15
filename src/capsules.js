@@ -163,6 +163,9 @@ export function toHTML(text, capsules, activeId = null) {
       html += ab
         ? `<span class="${cls} abbr" data-id="${c.id}" title="${esc(t)}"><span>${esc(ab[0])}</span><span class="mid">${esc(ab[1])}</span><span class="tail">${esc(ab[2])}</span></span>`
         : `<span class="${cls}" data-id="${c.id}" title="${esc(t)}">${esc(t)}</span>`;
+    } else if (c.kind === 'counterpart' && t.startsWith('->')) {
+      // "->" never splits across two lines (the font draws it as one arrow)
+      html += `<span class="${cls}" data-id="${c.id}"><span class="arrow">-&gt;</span>${esc(t.slice(2))}</span>`;
     } else {
       html += `<span class="${cls}" data-id="${c.id}">${esc(t)}</span>`;
     }
