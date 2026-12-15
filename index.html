@@ -183,11 +183,11 @@
   /* Cash / credit toggle, floating in the text box's lower left corner: a paper dollar over the left side, a card over the right */
   .pay { position:absolute; left:12px; bottom:8px; display:flex; flex-direction:column; align-items:center; gap:3px; }
   .pay-icons { display:flex; gap:4px; }
-  .pay-side { width:20px; height:18px; padding:0; border:0; background:none; color:var(--unlit); cursor:pointer; border-radius:4px; display:grid; place-items:center; position:relative; }
+  .pay-side { width:20px; height:18px; padding:0; border:0; background:none; color:var(--money); opacity:.45; cursor:pointer; border-radius:4px; display:grid; place-items:center; position:relative; transition:opacity .2s; }
   .pay-side svg { width:16px; height:16px; }
-  .pay-side.on { color:var(--foreground); }
+  .pay-side.on { opacity:1; }   /* same colour as the Money label; the chosen side at full strength */
   .pay-side:focus-visible { outline:none; box-shadow:0 0 0 2px var(--ring); }
-  .pay-switch { width:36px; height:18px; padding:2px; border:0; border-radius:999px; background:var(--input); cursor:pointer; display:flex; transition:background .2s; }
+  .pay-switch { width:36px; height:18px; padding:2px; border:0; border-radius:999px; background:var(--money); cursor:pointer; display:flex; transition:background .2s; }
   .pay-switch span { width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgb(0 0 0 / .2); transition:transform .2s; }
   .pay-switch[aria-checked="true"] span { transform:translateX(18px); }
   .pay-switch:focus-visible { outline:none; box-shadow:0 0 0 2px var(--ring); }
