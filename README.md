@@ -8,14 +8,14 @@ The app's format follows Cuckoo (walidelasmar/cuckoo): Inter type, a pale grey p
 
 ## Trends
 
-A navy navigation pane on the left holds the app's pages: **Trends** and **Chart of Accounts**. **Trends** lists the trends you have built, in a table: **Name**, **Division**, **Category** and **Account** (each with its pictogram, filled from the trend's capsules, in pink when they no longer match the Chart of Accounts), **Status** (the six pictograms in two rows, Home, Account, Dependency over Value, Money, Timing, grey or lit as in the Trend Builder) and **Description**. The search bar above the table filters the list as you type (by name, description, division, category or account). Click **New trend** to start one (the cursor goes into its name), or click a row to open it (the cursor stays out of the name, so nothing is typed into it by accident). At the right end of each row, **Duplicate** copies the trend just below the original (and any earlier copies) and **Delete** removes it after "Are you sure you want to delete *name*?" with **Cancel** and **Delete**. Copies are named like files: *name* (2), then (3) and so on; copying "Rent (2)" gives "Rent (3)", never "Rent (2) (2)". Trends are kept in this browser for now (localStorage).
+A navy navigation pane on the left holds the app's pages: **Trends** and **Divisions**. **Trends** lists the trends you have built, in a table: **Name**, **Division**, **Category** and **Account** (each with its pictogram, filled from the trend's capsules, in pink when they no longer match the Divisions page), **Status** (the six pictograms in two rows, Home, Account, Dependency over Value, Money, Timing, grey or lit as in the Trend Builder) and **Description**. The search bar above the table filters the list as you type (by name, description, division, category or account). Click **New trend** to start one (the cursor goes into its name), or click a row to open it (the cursor stays out of the name, so nothing is typed into it by accident). At the right end of each row, **Duplicate** copies the trend just below the original (and any earlier copies) and **Delete** removes it after "Are you sure you want to delete *name*?" with **Cancel** and **Delete**. Copies are named like files: *name* (2), then (3) and so on; copying "Rent (2)" gives "Rent (3)", never "Rent (2) (2)". Trends are kept in this browser for now (localStorage).
 
 A trend opens in the **Trend Builder**, a pane that slides in from the right over the page, which greys out behind it. Next to the trend's name:
 
 - **Undo** (curved arrow) is grey until you change the name or the description. Clicking it puts both back as they were when you opened the trend.
 - **Close** (×) closes the pane straight away if nothing changed. If something changed, it asks "Save changes to *name*?" with **Cancel**, **Don't save** and **Save**. Opening another trend while there are changes asks the same.
 
-## Chart of Accounts
+## Divisions
 
 The second page in the navigation pane lists every division of the business with its chart of accounts, in the QuickBooks Online structure: the 15 QBO account types (Bank, Accounts receivable, Other Current Assets, … Expenses, Other Income, Other Expense), each account with a number, a name and a QBO detail type. The app starts with **Puffin New York** and **Puffin San Francisco**, each with a generic QBO chart (`src/accounts.js`). Divisions are kept in this browser for now (localStorage).
 
@@ -50,7 +50,7 @@ Under the text box, six labels, each with a pictogram, light up in their colour 
 
 The trend's name is shown in `#00077D`. The bar chart's bars follow the same colours: `#00E6DE` (Money) for a financial trend, `#FF8F6C` (Value) for other quantities.
 
-To classify a trend against the Chart of Accounts, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
+To classify a trend against the Divisions page, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
 
 - first the **divisions**: the pick replaces the `/` and goes in a Home-coloured capsule (`#00077D`), and **Home** turns on;
 - then that division's **categories** (the QBO account types), in an Account-coloured capsule (`#322CC3`);
@@ -59,7 +59,7 @@ To classify a trend against the Chart of Accounts, type **/** (at the start of a
 
 A category or an account picked right after the capsule before it keeps the `/` between them (`Puffin New York/Expenses/Rent & Lease`); picked elsewhere, it replaces the `/`. Letters typed after a `/` narrow the list; arrow keys move, Enter or Tab (or a click) picks, Escape closes and keeps the text. A `/` inside a word (`and/or`) does nothing.
 
-Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one (or Delete right before it) deletes it in one stroke; the `/` around it stays and goes with the next stroke. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Home** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Chart of Accounts.
+Clicking any of these capsules lists its level again, to switch (Ctrl/Cmd+Z undoes it); Backspace right after one (or Delete right before it) deletes it in one stroke; the `/` around it stays and goes with the next stroke. They are saved with the trend. When something stops fitting, its capsule turns pink and the labels grey out again: an inconsistent division greys out **Home** and **Account**; an inconsistent category or account greys out **Account**. That includes divisions, categories or accounts renamed or deleted in the Divisions page.
 
 To declare that the trend depends on another trend, type **d/** (at the start of a word). The list shows the divisions, then the trends that have no division. After a division, **/** lists that division's categories, then its trends with no category; after a category, **/** lists the trends in that category. Every pick joins one Dependency-coloured capsule (`#6A17E8`), with the `/` kept between levels (`Puffin New York/Expenses/NY shop rent`), and **Dependency** turns on once it ends with a trend. A capsule longer than 40 characters shows its start and end with `...` in the middle (`Puffin San Francisc...rent and utilities`); hovering shows all of it. Backspace right after it removes its last level, one per stroke. It is saved with the trend; it turns pink if a division, category or trend in it no longer exists, moved or was renamed. A trend never appears in its own list.
 
