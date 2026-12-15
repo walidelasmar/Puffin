@@ -176,9 +176,20 @@
   .menu .warn-row .yes:hover, .menu .warn-row .yes:focus-visible { background:var(--primary-hover); color:#fff; }
 
   /* Labels (colours unchanged) */
-  .indicators { display:flex; gap:20px; margin:12px 2px 0; font-size:14px; font-weight:500; flex-wrap:wrap; }
-  .ind { display:flex; align-items:center; gap:6px; color:var(--unlit); transition:color .2s; }
-  .ind svg { width:18px; height:18px; flex:none; }
+  .indicators { display:flex; align-items:center; gap:14px; margin:12px 2px 0; font-size:13px; font-weight:500; flex-wrap:wrap; }
+  .ind { display:flex; align-items:center; gap:5px; color:var(--unlit); transition:color .2s; }
+  .ind svg { width:16px; height:16px; flex:none; }
+  /* Cash / credit toggle, right of Timing: a paper dollar over the left side, a card over the right */
+  .pay { display:flex; flex-direction:column; align-items:center; gap:3px; margin-left:2px; }
+  .pay-icons { display:flex; gap:4px; }
+  .pay-side { width:20px; height:18px; padding:0; border:0; background:none; color:var(--unlit); cursor:pointer; border-radius:4px; display:grid; place-items:center; position:relative; }
+  .pay-side svg { width:16px; height:16px; }
+  .pay-side.on { color:var(--foreground); }
+  .pay-side:focus-visible { outline:none; box-shadow:0 0 0 2px var(--ring); }
+  .pay-switch { width:36px; height:18px; padding:2px; border:0; border-radius:999px; background:var(--input); cursor:pointer; display:flex; transition:background .2s; }
+  .pay-switch span { width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgb(0 0 0 / .2); transition:transform .2s; }
+  .pay-switch[aria-checked="true"] span { transform:translateX(18px); }
+  .pay-switch:focus-visible { outline:none; box-shadow:0 0 0 2px var(--ring); }
   /* A label lights up in its colour, pictogram included, once the text contains it */
   #indHome.on { color:var(--home); }
   #indAccount.on { color:var(--account); }
@@ -283,8 +294,9 @@
 <nav class="nav" aria-label="Main">
   <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Puffin</span></div>
   <div class="items">
+    <a href="#divisions" data-page="divisions"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5V12M5.5 16.5V13a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v3.5"/></svg><span>Divisions</span></a>
     <a href="#trends" data-page="trends" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-5"/></svg><span>Trends</span></a>
-    <a href="#divisions" data-page="divisions"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg><span>Divisions</span></a>
+    <a href="#scenarios" data-page="scenarios"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8z"/><path d="m2 12.6 9.2 4.2a2 2 0 0 0 1.6 0l9.2-4.2"/><path d="m2 17.6 9.2 4.2a2 2 0 0 0 1.6 0l9.2-4.2"/></svg><span>Scenarios</span></a>
   </div>
 </nav>
 
@@ -305,6 +317,11 @@
   </div>
   <p id="emptyList" class="empty" hidden>No trends yet. Click <b>New trend</b> to build one.</p>
   <p id="noMatch" class="empty" hidden>No trends match your search.</p>
+</main>
+
+<main class="home" id="page-scenarios" hidden>
+  <h1>Scenarios</h1>
+  <p class="empty">No scenarios yet.</p>
 </main>
 
 <main class="home" id="page-divisions" hidden>
@@ -341,11 +358,18 @@
 
   <div class="indicators" aria-live="polite">
     <div class="ind" id="indHome"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Home</span></div>
-    <div class="ind" id="indAccount"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12.5" rx="2"/><path d="M3 10.5h18M7 15h4"/></svg><span>Account</span></div>
+    <div class="ind" id="indAccount"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.2 10H20a2 2 0 0 1 1.9 2.5l-1.5 6a2 2 0 0 1-1.9 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2"/></svg><span>Account</span></div>
     <div class="ind" id="indDependency"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/><circle cx="20.5" cy="12" r="2.2" fill="currentColor"/><path d="M6.5 12h9.5M13 8.8l3.2 3.2-3.2 3.2"/></svg><span>Dependency</span></div>
     <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/></svg><span>Value</span></div>
     <div class="ind" id="indMoney"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19"/><path d="M16.5 6.5c-.8-1.3-2.5-2-4.5-2-2.6 0-4.5 1.4-4.5 3.4 0 4.6 9.5 2.6 9.5 7.6 0 2-2 3.5-5 3.5-2.3 0-4.1-.9-5-2.4"/></svg><span>Money</span></div>
     <div class="ind" id="indTiming"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Timing</span></div>
+    <div class="pay" id="pay">
+      <div class="pay-icons">
+        <button type="button" class="pay-side" data-pay="cash" data-tip="Cash transaction" aria-label="Cash transaction"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></button>
+        <button type="button" class="pay-side" data-pay="credit" data-tip="Credit transaction" aria-label="Credit transaction"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></button>
+      </div>
+      <button type="button" id="payToggle" class="pay-switch" role="switch" aria-checked="false" aria-label="Credit transaction"><span></span></button>
+    </div>
   </div>
   <div id="notice" class="notice" hidden></div>
 
@@ -1265,7 +1289,7 @@
 
   let current = null;          // { id, name, description, isNew } as it was when the trend was opened
 
-  // The pictograms are the ones under the Trend Builder's text box; Category has a folder.
+  // The pictograms are the ones under the Trend Builder's text box; Category has a closed folder (Account an open one).
   const ICON = (id) => $(`ind${id}`).querySelector('svg').outerHTML;
   const ICONS = {
     Home: ICON('Home'), Account: ICON('Account'), Dependency: ICON('Dependency'), Value: ICON('Value'), Money: ICON('Money'), Timing: ICON('Timing'),
@@ -1334,14 +1358,25 @@
     .map((p) => (p.kind === 'dependency' ? { start: p.start, end: p.end, kind: p.kind, segs: p.segs } : { start: p.start, end: p.end, kind: p.kind }));
   const sameSpans = (a = [], b = []) => JSON.stringify(a) === JSON.stringify(b);
   function isDirty() {
-    return !!current && (nameNow() !== current.name || text !== current.description || !sameSpans(declared(), current.divisions));
+    return !!current && (nameNow() !== current.name || text !== current.description || !sameSpans(declared(), current.divisions) || payment !== current.payment);
   }
   function updateDirty() {
     $('undoBtn').disabled = !isDirty();
   }
 
+  // Cash or credit transaction: the toggle right of Timing. Saved with the trend.
+  let payment = 'cash';
+  function setPayment(p) {
+    payment = p === 'credit' ? 'credit' : 'cash';
+    $('payToggle').setAttribute('aria-checked', String(payment === 'credit'));
+    document.querySelectorAll('.pay-side').forEach((b) => b.classList.toggle('on', b.dataset.pay === payment));
+  }
+  $('payToggle').addEventListener('click', () => { setPayment(payment === 'credit' ? 'cash' : 'credit'); updateDirty(); });
+  document.querySelectorAll('.pay-side').forEach((b) => b.addEventListener('click', () => { setPayment(b.dataset.pay); updateDirty(); }));
+
   // Put a trend (or its saved state) into the Trend Builder.
   function load(t) {
+    setPayment(t.payment);
     for (const id of checkTimers.keys()) clearTimeout(checkTimers.get(id));
     checkTimers.clear();
     title.textContent = t.name;
@@ -1368,7 +1403,7 @@
   }
 
   function openTrend(t) {
-    current = t ? { id: t.id, name: t.name, description: t.description, divisions: t.divisions || [], isNew: false } : { id: newId(), name: '', description: '', divisions: [], isNew: true };
+    current = t ? { id: t.id, name: t.name, description: t.description, divisions: t.divisions || [], payment: t.payment === 'credit' ? 'credit' : 'cash', isNew: false } : { id: newId(), name: '', description: '', divisions: [], payment: 'cash', isNew: true };
     load(current);
     clearTimeout(hideTimer);
     $('pane').hidden = false; $('scrim').hidden = false;
@@ -1400,7 +1435,7 @@
       : old && old.description === text ? old.defs : undefined;
     // ...and what else it read (where timing and values are), so reopening needs no new reading.
     const read = r ? { hasTiming: r.hasTiming, hasValue: r.hasValue, spans: r.spans } : old && old.description === text ? old.read : undefined;
-    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared(), ...(defs ? { defs } : {}), ...(read ? { read } : {}) };
+    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared(), payment, ...(defs ? { defs } : {}), ...(read ? { read } : {}) };
     const i = trends.findIndex((x) => x.id === t.id);
     if (i >= 0) trends[i] = t; else trends.push(t);
     persist();
@@ -1886,7 +1921,7 @@
 
   // ---------------------------------------------------------------- pages
   // The navigation pane switches pages with the address's #name.
-  const PAGES = { 'trends': 'Trends', 'divisions': 'Divisions' };
+  const PAGES = { 'divisions': 'Divisions', 'trends': 'Trends', 'scenarios': 'Scenarios' };
   const OLD_PAGES = { 'projected-trends': 'trends', 'chart-of-accounts': 'divisions' };   // old links still work
   function showPage() {
     const asked = OLD_PAGES[location.hash.slice(1)] || location.hash.slice(1);
