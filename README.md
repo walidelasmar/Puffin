@@ -45,7 +45,7 @@ Under the text box, six labels, each with a pictogram, light up in their colour 
 | **Division** | a house | `#00077D` | a division is declared; division capsules |
 | **Account** | a credit card | `#00077D` (same as Division) | a division, category and account that fit together are declared; category and account capsules |
 | **Inter-division** | two dots joined by an arrow | `#00077D` | a valid "->" destination division is declared |
-| **Dependency** | roots under a ground line | `#6A17E8` | a dependency ending with a trend is declared; dependency capsules |
+| **Dependency** | a cog | `#6A17E8` | a dependency ending with a trend is declared; dependency capsules |
 | **Value** | a weight | `#FF8F6C` | the text gives a quantity; value capsules that aren't money |
 | **Timing** | a clock | `#40CFFF` | the text says when; timing capsules |
 
