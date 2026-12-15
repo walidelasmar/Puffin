@@ -67,6 +67,9 @@ Each <definition>:
 
 Rules:
 - One description may contain several flows; return one definition per distinct flow.
+- Money comes first. Whenever the text makes it possible to compute a financial trend (a revenue, sales, a cost, a purchase, wages, a price paid or received...), that financial trend is the END RESULT. Non-financial quantities (pizzas, tons, hours, units...) are only intermediate steps used to compute it: work them out, then return the money flow, not the quantity. Typical case, a quantity times a price or cost per unit: "1000 pizzas per month, which bring a revenue of $20 each" => 1000 pizzas x $20 => ONE definition: label "Pizza revenue", direction "in", unit "USD", amount 20000, monthly. Likewise "we buy 40 tons of wheat a month at €300 a ton" => "Wheat cost", "out", EUR, 12000; "3 staff work 160 hours a month at $25 an hour" => 3 x 160 x 25 => "Wages", "out", USD, 12000. Do not return a separate definition for the intermediate quantity. Return a non-financial definition only when no money can be computed from the text. Revenue, sales and income are "in"; costs, purchases and wages are "out".
+- When such a money flow changes because its quantity or its price changes ("production rises to 1200 pizzas in March", "the price goes up 10% in 2027"), express the change on the money amount: a new quantity or price => type "set" with the new product (1200 x 20 = 24000); a percentage on either factor => the same "percent" on the amount.
+- The spans still mark each number as written: "1000 pizzas" and "$20" are both values.
 - The projection uses one unit at a time, and it can be anything (a currency, tons, metres, croissants...). If a later quantity gives no unit, it uses the unit stated earlier.
 - "increases by 500" => type "add", value 500. "goes up 3%" => type "percent", value 3. "becomes 2,500" => type "set", value 2500. Decreases use negative values.
 - A change "in <month> <year>" takes effect on the 1st of that month.

@@ -85,3 +85,10 @@ test('a delay in months keeps month ends at month ends', () => {
   const f = deriveFlows(d, { A: [{ date: '2027-02-10', amount: 1 }, { date: '2027-12-01', amount: 1 }] }, { from: '2027-01-01', to: '2028-12-31' });
   assert.deepEqual(f.map((x) => x.date), ['2027-05-05', '2028-02-05']);   // 31 Mar -> 30 Apr -> +5 days; 31 Dec -> 31 Jan -> +5
 });
+
+test('prompt: money comes first when a quantity has a price', async () => {
+  const { buildPrompt } = await import('../src/interpret.js');
+  const sys = buildPrompt('x', { today: '2026-12-15' }).system;
+  assert.match(sys, /Money comes first/);
+  assert.match(sys, /amount 20000/);
+});
