@@ -19,7 +19,7 @@ This text can depend on other trends ("roots"). Each is a series of dated quanti
 ${list}
 When the text defines this trend from roots, return for it a derived definition instead of a recurring one:
 {
-  "label": short name, "direction": "in" | "out", "unit": as for any definition (for money, the ISO code; usually the roots' unit), "category": short category or null,
+  "label": short name, "direction": "in" | "out", "unit": as for any definition (for money, the ISO code). The result keeps the unit of the root(s) it is computed from: if a root is in a currency, the result is in that currency, unless the text explicitly says it is something else (a number of people, of items...). "20% of [income]", "half of [sales]", "[revenue] minus [costs]" with roots in USD are all in USD, never "%" or no unit, "category": short category or null,
   "derived": {
     "expression": arithmetic over the root letters and numbers, using + - * / ( ) and % ("A x2 + B" = "2*A + B"; "15% of A" = "0.15*A"),
     "aggregate": "week" | "month" | "quarter" | "semester" | "year" | null. When the text says the result happens or is computed once per period ("every quarter", "every semester", "twice a year", "yearly", "on a monthly basis", ...), it MUST be that period: the roots are added up over each period and the expression applied to the totals, giving ONE result per period, whatever the roots' own frequency. A semester is a half-year (January-June, July-December). Use null only when nothing says per period, so the expression applies on each date a root has a value,

@@ -83,6 +83,10 @@ It works the same for other quantities: "We deliver 40 tons of wheat at the end 
 
 ## How it works
 
+**The table shows what the Trend Builder found.** Each trend stores the labels the Trend Builder showed when it was saved (Division, Account, Inter-division, Dependency, Value and whether it is financial, Timing), and the Status column shows those instead of guessing again. They are kept up to date when a saved trend is opened and its reading changes (e.g. Claude's reading comes in), as long as nothing was edited. Labels that point at something else (a division, an account, another trend) also go grey if that thing no longer exists. A trend saved before labels were stored is worked out from its text until it is next opened.
+
+**Formulas over money are money.** A dependency computed from a root in a currency is in that currency unless the description says otherwise: "taxes of 20% on [income]" is in USD when the income is. Claude is told so, and a derived definition read with no unit or a percentage takes the root's currency. Trends saved with older reading instructions are read again once, the next time they are opened.
+
 **Value and money.** The Value label lights up as soon as a value is found: in `#FF8F6C` for a non-financial value, or in the money green `#00B8B1` with its pictogram replaced by a dollar sign when the value is financial (there is no separate Money label). The Status column in the Trends table does the same; its pictograms are Division, Account, Inter-division on the first row and Dependency, Value, Timing on the second. The text box uses 11 pt type.
 
 **Long capsules are shortened.** Any capsule longer than 40 characters (value, timing, division/category/account, dependency, inter-division; a joined classification capsule counts as one) shows its start and end with "..." for the middle; hovering shows it in full. The full text stays in the description, and a capsule whose number is being edited is always shown whole.

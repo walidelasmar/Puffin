@@ -575,6 +575,24 @@
     $('indDependency').classList.toggle('on', pinned.some((p) => p.kind === 'dependency' && p.status !== 'error' && p.segs.at(-1)?.kind === 'trend'));
     drawTable();
     updateDirty();
+    keepLabels();
+  }
+
+  // The labels as the Trend Builder shows them: stored with the trend, so the Trends table
+  // shows what was identified here instead of guessing again.
+  const on = (id, cls = 'on') => $(id).classList.contains(cls);
+  const labelsNow = () => ({ Home: on('indHome'), Account: on('indAccount'), Inter: on('indInter'), Dependency: on('indDependency'),
+    Value: on('indValue'), Money: on('indValue', 'money'), Timing: on('indTiming') });
+  // An open trend that matches what is saved (nothing changed yet): keep its stored labels up to date,
+  // e.g. when Claude's reading comes in after it was opened.
+  function keepLabels() {
+    if (!current || current.isNew || isDirty()) return;
+    const saved = trends.find((x) => x.id === current.id);
+    if (!saved || saved.description !== text) return;
+    const now = labelsNow();
+    if (JSON.stringify(saved.labels) === JSON.stringify(now)) return;
+    saved.labels = now;
+    persist();
   }
 
   // ---------------------------------------------------------------- editing
@@ -1125,6 +1143,21 @@
   // ---------------------------------------------------------------- Claude
   // roots: the trends this text depends on, as variables A, B, ... (see "derived trends")
   async function ask(t, signal, roots = []) {
+    return inheritUnits(await askClaude(t, signal, roots), roots);
+  }
+  // A formula over a root that is money is money in the same currency ("20% of [income]"),
+  // unless the reading gives it a unit of its own (e.g. "people"): Claude is told so, and
+  // a derived definition left with no unit or a percentage is given the root's currency here.
+  function inheritUnits(r, roots) {
+    const cur = roots.map((x) => x.unit).find((u) => /^[A-Z]{3}$/.test(u || ''));
+    if (!cur || !r?.movements) return r;
+    for (const m of r.movements) {
+      const d = m.definition;
+      if (d && isDerived(d) && (!d.unit || /^(%|percent|percentage|pct)$/i.test(d.unit))) d.unit = cur;
+    }
+    return r;
+  }
+  async function askClaude(t, signal, roots = []) {
     const sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
     if (sample) {
       return interpret(t, async (system, user) => {
@@ -1486,11 +1519,19 @@
     const interOk = !!(cp && divisionNamed(cp.segs[0].name) && !(div && isName(cp.segs[0].name, [div.name])));
     const found = findSpans(d);
     const values = found.filter((x) => x.kind === 'value');
+    // Financial, as in the Trend Builder: an amount in a currency, or Claude's saved reading has a currency unit
+    // (e.g. "taxes of 20% on [root variable]": no amount in the text, but the reading is in USD)
+    const readsAsMoney = Array.isArray(t.defs) && t.defs.some((x) => /^[A-Z]{3}$/.test(x?.unit || ''));
     return {
       division, category, account, divOk: !!div, catOk, accOk,
-      lit: {
+      // The labels stored from the Trend Builder. Those pointing at something else (a division, an account,
+      // a trend) also need it to still exist. Only a trend not opened since labels were stored is worked out here.
+      lit: t.labels ? {
+        Home: t.labels.Home && !!div, Account: t.labels.Account && accOk, Inter: t.labels.Inter && interOk, Dependency: t.labels.Dependency && depOk,
+        Value: !!t.labels.Value, Money: !!t.labels.Money, Timing: !!t.labels.Timing,
+      } : {
         Home: !!div, Account: accOk, Inter: interOk, Dependency: depOk,
-        Value: values.length > 0, Money: values.some((x) => isMoney(x.text)), Timing: found.some((x) => x.kind === 'timing'),
+        Value: values.length > 0, Money: values.some((x) => isMoney(x.text)) || readsAsMoney, Timing: found.some((x) => x.kind === 'timing'),
       },
     };
   }
@@ -1540,9 +1581,10 @@
     $('undoBtn').disabled = !isDirty();
   }
 
-  // Saved readings come from one version of the reading instructions. When those change (2: money comes first),
+  // Saved readings come from one version of the reading instructions. When those change (2: money comes first;
+  // 3: a formula over a money root is money),
   // a trend saved with older ones is read again once, the next time it is opened.
-  const READ_VERSION = 2;
+  const READ_VERSION = 3;
 
   // Put a trend (or its saved state) into the Trend Builder.
   function load(t) {
@@ -1607,7 +1649,7 @@
       : old && old.description === text ? old.defs : undefined;
     // ...and what else it read (where timing and values are), so reopening needs no new reading.
     const read = r ? { hasTiming: r.hasTiming, hasValue: r.hasValue, spans: r.spans, v: READ_VERSION } : old && old.description === text ? old.read : undefined;
-    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared(), payment, ...(defs ? { defs } : {}), ...(read ? { read } : {}) };
+    const t = { id: current.id, name: nameNow() || 'Untitled trend', description: text, divisions: declared(), payment, labels: labelsNow(), ...(defs ? { defs } : {}), ...(read ? { read } : {}) };
     const i = trends.findIndex((x) => x.id === t.id);
     if (i >= 0) trends[i] = t; else trends.push(t);
     persist();
