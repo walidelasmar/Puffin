@@ -107,7 +107,7 @@ export function compose(pinned, autoSpans) {
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Longest a dependency (root variable) capsule shows; longer ones lose their middle to "...". */
+/** Longest any capsule shows; longer ones lose their middle to "...". */
 export const SHOW_MAX = 40;
 
 /**
@@ -144,34 +144,58 @@ export function chainLinks(text, capsules) {
   return { next, group };
 }
 
-/** HTML for the editor: plain text with capsules wrapped in spans. */
+/**
+ * HTML for the editor: plain text with capsules wrapped in spans.
+ * Every capsule (a joined classification capsule counting as one) longer than
+ * SHOW_MAX characters loses its middle to "...": the full text stays in the
+ * editor (hidden, skipped by the caret), and hovering shows all of it.
+ * The capsule whose number is being edited is always shown in full.
+ */
 export function toHTML(text, capsules, activeId = null) {
   let html = '';
   let i = 0;
   const { next, group } = chainLinks(text, capsules);
   const joinedLeft = new Set(next.values());
+  // what is shown as one capsule: a single capsule, or a joined group (head to last piece)
+  const unitOf = new Map();
+  for (const c of capsules) {
+    if (joinedLeft.has(c)) continue;
+    let last = c, members = [c];
+    while (next.has(last)) { last = next.get(last); members.push(last); }
+    const u = { start: c.start, end: last.end, members };
+    const t = text.slice(u.start, u.end);
+    u.title = t;
+    const ab = members.some((m) => m.id === activeId) ? null : abbreviate(t);
+    u.hide = ab ? [u.start + ab[0].length, u.end - ab[2].length] : null;
+    for (const m of members) unitOf.set(m, u);
+  }
+  // the text from a to b, with the hidden middle and the "..." where the shown tail starts
+  const piece = (a, b, u) => {
+    if (!u.hide) return esc(text.slice(a, b));
+    const [hs, he] = u.hide;
+    let out = '';
+    if (a < Math.min(b, hs)) out += esc(text.slice(a, Math.min(b, hs)));
+    if (Math.max(a, hs) < Math.min(b, he)) out += `<span class="mid">${esc(text.slice(Math.max(a, hs), Math.min(b, he)))}</span>`;
+    if (Math.max(a, he) < b) out += a <= he ? `<span class="tail">${esc(text.slice(he, b))}</span>` : esc(text.slice(a, b));
+    return out;
+  };
+  const gone = (a, b, u) => !!u.hide && u.hide[0] <= a && b <= u.hide[1];   // a piece that is all middle
   for (const c of capsules) {
     if (c.start < i) continue;
     html += esc(text.slice(i, c.start));
-    const g = group.get(c);
+    const g = group.get(c), u = unitOf.get(c);
     const cls = ['cap', c.kind, c.money ? 'money' : '', c.status === 'error' ? 'error' : '', c.id === activeId ? 'active' : '',
-      g ? `in-${g}` : '', joinedLeft.has(c) ? 'join-l' : '', next.has(c) ? 'join-r' : ''].filter(Boolean).join(' ');
-    const t = text.slice(c.start, c.end);
-    if (c.kind === 'dependency') {
-      // the hidden middle is skipped by the caret; hover shows it all
-      const ab = abbreviate(t);
-      html += ab
-        ? `<span class="${cls} abbr" data-id="${c.id}" title="${esc(t)}"><span>${esc(ab[0])}</span><span class="mid">${esc(ab[1])}</span><span class="tail">${esc(ab[2])}</span></span>`
-        : `<span class="${cls}" data-id="${c.id}" title="${esc(t)}">${esc(t)}</span>`;
-    } else if (c.kind === 'counterpart' && t.startsWith('->')) {
+      g ? `in-${g}` : '', joinedLeft.has(c) ? 'join-l' : '', next.has(c) ? 'join-r' : '', u.hide ? 'abbr' : '', gone(c.start, c.end, u) ? 'gone' : ''].filter(Boolean).join(' ');
+    const title = u.hide || c.kind === 'dependency' ? ` title="${esc(u.title)}"` : '';
+    if (c.kind === 'counterpart' && text.startsWith('->', c.start)) {
       // "->" never splits across two lines (the font draws it as one arrow)
-      html += `<span class="${cls}" data-id="${c.id}"><span class="arrow">-&gt;</span>${esc(t.slice(2))}</span>`;
+      html += `<span class="${cls}" data-id="${c.id}"${title}><span class="arrow">-&gt;</span>${piece(c.start + 2, c.end, u)}</span>`;
     } else {
-      html += `<span class="${cls}" data-id="${c.id}">${esc(t)}</span>`;
+      html += `<span class="${cls}" data-id="${c.id}"${title}>${piece(c.start, c.end, u)}</span>`;
     }
     i = c.end;
     if (next.has(c)) {                         // the "/" inside a joined capsule
-      html += `<span class="cap-join in-${g}">/</span>`;
+      html += `<span class="cap-join in-${g}${gone(c.end, c.end + 1, u) ? ' gone' : ''}"${title}>${piece(c.end, c.end + 1, u)}</span>`;
       i = c.end + 1;
     }
   }

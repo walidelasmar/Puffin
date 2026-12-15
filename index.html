@@ -143,17 +143,18 @@
     font-size:16px; line-height:1.9; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
   #editor:focus { outline:none; box-shadow:var(--focus); }
   #editor:empty::before { content:attr(data-placeholder); color:var(--muted-foreground); pointer-events:none; white-space:pre-line; font-variant-ligatures:none; font-feature-settings:"calt" 0, "liga" 0; }   /* pre-line: the blank line before the tips; no ligatures, so "->" shows as typed */
-  .cap { color:#fff; border-radius:999px; padding:2px 8px; margin:0 1px; cursor:pointer; font-weight:600;
+  .cap { color:#fff; border-radius:999px; padding:2px 8px; margin:0 1px; cursor:pointer; font-weight:600; white-space:nowrap;   /* short enough now (40 max): never split */
     -webkit-box-decoration-break:clone; box-decoration-break:clone; transition: background-color .25s; }
   .cap.timing { background:var(--timing); }
   .cap.value { background:var(--value); }
   .cap.value.money { background:var(--money); }
   .cap.division { background:var(--home); }
   .cap.category, .cap.account { background:var(--account); }
-  /* Dependency: one capsule for the whole path; long ones are shortened, hover shows all */
+  /* Dependency: one capsule for the whole path */
   .cap.dependency { background:var(--dependency); cursor:default; }
-  .cap.dependency .mid { display:none; }
-  .cap.dependency.abbr .tail::before { content:'...'; }
+  /* Any capsule over 40 characters: the middle is hidden and "..." stands in for it; hover shows all */
+  #editor .mid, #editor .gone { display:none; }   /* .gone: a piece of a joined capsule that is all middle */
+  #editor .tail::before { content:'...'; }
   .cap.division::after, .cap.category::after, .cap.account::after { content:''; display:inline-block; width:0; height:0; margin-left:6px; vertical-align:2px;
     border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid #fff; }
   /* Joined classification: [division/category/account] is one capsule in the colour of its first level */
