@@ -189,9 +189,9 @@
   .menu .warn-row .yes:hover, .menu .warn-row .yes:focus-visible { background:var(--primary-hover); color:#fff; }
 
   /* Labels (colours unchanged) */
-  .indicators { display:flex; gap:20px; margin:12px 2px 0; font-size:14px; font-weight:500; flex-wrap:wrap; }
-  .ind { display:flex; align-items:center; gap:6px; color:var(--unlit); transition:color .2s; }
-  .ind svg { width:18px; height:18px; flex:none; }
+  .indicators { display:flex; gap:14px; margin:12px 2px 0; font-size:13px; font-weight:500; flex-wrap:wrap; }   /* 7 labels on one row */
+  .ind { display:flex; align-items:center; gap:5px; color:var(--unlit); transition:color .2s; }
+  .ind svg { width:16px; height:16px; flex:none; }
   /* Cash / credit toggle, floating in the text box's lower left corner: a paper dollar over the left side, a card over the right */
   .pay { position:absolute; left:12px; bottom:8px; display:flex; flex-direction:column; align-items:center; gap:3px; }
   .pay-icons { display:flex; gap:4px; }
@@ -206,6 +206,7 @@
   /* A label lights up in its colour, pictogram included, once the text contains it */
   #indHome.on { color:var(--home); }
   #indAccount.on { color:var(--account); }
+  #indInter.on { color:var(--home); }
   #indDependency.on { color:var(--dependency); }
   #indValue.on { color:var(--value); }
   #indMoney.on { color:var(--money); }
@@ -381,7 +382,8 @@
   <div class="indicators" aria-live="polite">
     <div class="ind" id="indHome"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Division</span></div>
     <div class="ind" id="indAccount"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.2 10H20a2 2 0 0 1 1.9 2.5l-1.5 6a2 2 0 0 1-1.9 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2"/></svg><span>Account</span></div>
-    <div class="ind" id="indDependency"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/><circle cx="20.5" cy="12" r="2.2" fill="currentColor"/><path d="M6.5 12h9.5M13 8.8l3.2 3.2-3.2 3.2"/></svg><span>Dependency</span></div>
+    <div class="ind" id="indInter"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/><circle cx="20.5" cy="12" r="2.2" fill="currentColor"/><path d="M6.5 12h9.5M13 8.8l3.2 3.2-3.2 3.2"/></svg><span>Inter-division</span></div>
+    <div class="ind" id="indDependency"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.5h18"/><path d="M12 3.5V21"/><path d="M12 7.5c-.6 3.2-3.4 4.6-6 7"/><path d="M12 7.5c.6 3.2 3.4 4.6 6 7"/><path d="M8.4 12 7.5 18.5"/><path d="M15.6 12l.9 6.5"/></svg><span>Dependency</span></div>
     <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/></svg><span>Value</span></div>
     <div class="ind" id="indMoney"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19"/><path d="M16.5 6.5c-.8-1.3-2.5-2-4.5-2-2.6 0-4.5 1.4-4.5 3.4 0 4.6 9.5 2.6 9.5 7.6 0 2-2 3.5-5 3.5-2.3 0-4.1-.9-5-2.4"/></svg><span>Money</span></div>
     <div class="ind" id="indTiming"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Timing</span></div>
@@ -565,6 +567,8 @@
     const ok = (kind) => pinned.some((p) => p.kind === kind && p.status !== 'error');
     $('indHome').classList.toggle('on', ok('division'));
     $('indAccount').classList.toggle('on', ok('division') && ok('category') && ok('account'));
+    // Inter-division: a valid "->" destination (division, and category / account if given)
+    $('indInter').classList.toggle('on', ok('counterpart'));
     $('indDependency').classList.toggle('on', pinned.some((p) => p.kind === 'dependency' && p.status !== 'error' && p.segs.at(-1)?.kind === 'trend'));
     drawTable();
     updateDirty();
