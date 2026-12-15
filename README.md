@@ -54,7 +54,7 @@ The trend's name is shown in `#00077D`. The bar chart's bars follow the same col
 To classify a trend against the Divisions page, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
 
 - first the **divisions**: the pick replaces the `/` and goes in a Home-coloured capsule (`#00077D`), and **Division** turns on;
-- then that division's **categories** (the QBO account types), in an Account-coloured capsule (`#322CC3`);
+- then that division's **categories** (the QBO account types), in an capsule in the Division colour (`#00077D`);
 - then that category's **accounts**, in an Account-coloured capsule. With a division, a category and an account that fit together, **Account** turns on.
 - With all three declared, **/** shows "Classification already established. Create a dependency instead?" with **Cancel** (keeps the `/`; Escape) and **Yes** (turns the `/` into `d/` and opens the dependency list; Enter) instead of a list.
 
