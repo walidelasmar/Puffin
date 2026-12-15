@@ -142,7 +142,7 @@
   #editor { min-height:170px; padding:10px 12px 52px; border:1px solid var(--input); border-radius:var(--radius-md); background:var(--card); color:var(--foreground);
     font-size:16px; line-height:1.9; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
   #editor:focus { outline:none; box-shadow:var(--focus); }
-  #editor:empty::before { content:attr(data-placeholder); color:var(--muted-foreground); pointer-events:none; }
+  #editor:empty::before { content:attr(data-placeholder); color:var(--muted-foreground); pointer-events:none; white-space:pre-line; font-variant-ligatures:none; font-feature-settings:"calt" 0, "liga" 0; }   /* pre-line: the blank line before the tips; no ligatures, so "->" shows as typed */
   .cap { color:#fff; border-radius:999px; padding:2px 8px; margin:0 1px; cursor:pointer; font-weight:600;
     -webkit-box-decoration-break:clone; box-decoration-break:clone; transition: background-color .25s; }
   .cap.timing { background:var(--timing); }
@@ -356,7 +356,7 @@
 
   <div class="editor-box">
     <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true"
-         data-placeholder="Describe a monetary or non-monetary trend, e.g. &quot;I have paid a rent $500/month since December 2025. The rent is set to increase by 20% in January 2027.&quot;"></div>
+         data-placeholder="Describe a projected trend, financial or otherwise.&#10;&#10;Tips: Type &quot;/&quot; to assign the trend to a business division and an account, &quot;d/&quot; to call a root variable, and &quot;-&gt;&quot; to select the other end of an inter-division financial trend."></div>
     <div class="pay" id="pay" hidden>
       <div class="pay-icons">
         <button type="button" class="pay-side" data-pay="cash" data-tip="Cash transactions" aria-label="Cash transactions"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></button>
