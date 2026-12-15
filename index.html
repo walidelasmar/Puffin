@@ -949,7 +949,11 @@
       if (pinned.some((p) => p.start < s.focus && start < p.end)) return false;
       segs = []; q = m[2];
       if (k === slashDismissed) { hideMenu(); return true; }
-      if (!financial) {
+      const already = pinned.find((p) => p.kind === 'counterpart');
+      const warning = already
+        ? `This trend already goes to ${already.segs[0]?.name || 'another division'}. A trend can only have one destination division.`
+        : !financial ? CP_WARN : null;
+      if (warning) {
         if (q) { hideMenu(); return true; }
         menu = { mode: 'cpwarn', level: null, slash: k, start: k, end: s.focus, items: [], pick: 0 };
         const row = el('div', 'warn-row'), ok = el('button', 'yes', 'OK');
@@ -957,7 +961,7 @@
         ok.addEventListener('pointerdown', (e) => e.preventDefault());          // keep the caret in the text
         ok.addEventListener('click', () => closeDivMenu());
         row.append(ok);
-        divMenu.replaceChildren(el('div', 'warn', CP_WARN), row);
+        divMenu.replaceChildren(el('div', 'warn', warning), row);
         divMenu.setAttribute('aria-label', 'Inter-division');
         const r = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
         placeMenu(r && (r.width || r.height) ? r : editor.getBoundingClientRect());
