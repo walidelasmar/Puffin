@@ -31,7 +31,7 @@ Type a description such as:
 
 > I pay rent once a month, on the 15th. It's $2000 and it's due to increase by $500 in January 2027.
 
-As you type, the words that say **when** are wrapped in Timing capsules (`#40CFFF`) and the words that say **how much** in Value capsules (`#FF8F6C`), or Money capsules (`#00E6DE`) for amounts in a currency. A value capsule always holds its unit too: "3 tons", "$2000", "300 croissants". The app uses one unit at a time, and it can be anything (a currency, a weight, a length, items...).
+As you type, the words that say **when** are wrapped in Timing capsules (`#40CFFF`) and the words that say **how much** in Value capsules (`#FF8F6C`), or Money capsules (`#00B8B1`) for amounts in a currency. A value capsule always holds its unit too: "3 tons", "$2000", "300 croissants". The app uses one unit at a time, and it can be anything (a currency, a weight, a length, items...).
 
 - **Click a capsule** to change it. In a value capsule only the number is selected and edited; the unit stays ("3 tons" → "250 tons"). If the new value can't be understood 2 seconds after you stop typing in it, the capsule turns pink (`#FF7F97`).
 - **Backspace right after a capsule, or Delete right before it,** erases it like normal text, one character at a time. The capsule disappears, and a new one is drawn whenever the remaining words still read as a value or a timing ("3 tons" → "3 ton" → "3").
@@ -49,7 +49,7 @@ Under the text box, six labels, each with a pictogram, light up in their colour 
 | **Value** | a weight | `#FF8F6C` | the text gives a quantity; value capsules that aren't money |
 | **Timing** | a clock | `#40CFFF` | the text says when; timing capsules |
 
-The trend's name is shown in `#00077D`. The bar chart's bars follow the same colours: `#00E6DE` (Money) for a financial trend, `#FF8F6C` (Value) for other quantities.
+The trend's name is shown in `#00077D`. The bar chart's bars follow the same colours: `#00B8B1` (Money) for a financial trend, `#FF8F6C` (Value) for other quantities.
 
 To classify a trend against the Divisions page, type **/** (at the start of a word, or right after one of these capsules). Each **/** opens the next level the trend hasn't declared yet:
 
@@ -83,7 +83,7 @@ It works the same for other quantities: "We deliver 40 tons of wheat at the end 
 
 ## How it works
 
-**Value and money.** The Value label lights up as soon as a value is found: in `#FF8F6C` for a non-financial value, or in the money green `#00E6DE` with a "$" inside its pictogram when the value is financial (there is no separate Money label). The Status column in the Trends table does the same. The text box uses 11 pt type.
+**Value and money.** The Value label lights up as soon as a value is found: in `#FF8F6C` for a non-financial value, or in the money green `#00B8B1` with its pictogram replaced by a dollar sign when the value is financial (there is no separate Money label). The Status column in the Trends table does the same; its pictograms are Division, Account, Inter-division on the first row and Dependency, Value, Timing on the second. The text box uses 11 pt type.
 
 **Long capsules are shortened.** Any capsule longer than 40 characters (value, timing, division/category/account, dependency, inter-division; a joined classification capsule counts as one) shows its start and end with "..." for the middle; hovering shows it in full. The full text stays in the description, and a capsule whose number is being edited is always shown whole.
 
