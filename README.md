@@ -47,7 +47,6 @@ Under the text box, six labels, each with a pictogram, light up in their colour 
 | **Inter-division** | two dots joined by an arrow | `#00077D` | a valid "->" destination division is declared |
 | **Dependency** | roots under a ground line | `#6A17E8` | a dependency ending with a trend is declared; dependency capsules |
 | **Value** | a weight | `#FF8F6C` | the text gives a quantity; value capsules that aren't money |
-| **Money** | a dollar sign | `#00E6DE` | the trend is financial: an amount in a currency (`$2000`, `1 200 €`, `500 dollars`), or Claude reads its unit as a currency; money value capsules |
 | **Timing** | a clock | `#40CFFF` | the text says when; timing capsules |
 
 The trend's name is shown in `#00077D`. The bar chart's bars follow the same colours: `#00E6DE` (Money) for a financial trend, `#FF8F6C` (Value) for other quantities.
@@ -83,6 +82,8 @@ A root's quantities count as they are (a cost of $2,000 counts as 2000); the tre
 It works the same for other quantities: "We deliver 40 tons of wheat at the end of every quarter" gives −40 t of wheat on 31 Dec, 31 Mar, 30 Jun…
 
 ## How it works
+
+**Value and money.** The Value label lights up as soon as a value is found: in `#FF8F6C` for a non-financial value, or in the money green `#00E6DE` with a "$" inside its pictogram when the value is financial (there is no separate Money label). The Status column in the Trends table does the same. The text box uses 11 pt type.
 
 **Long capsules are shortened.** Any capsule longer than 40 characters (value, timing, division/category/account, dependency, inter-division; a joined classification capsule counts as one) shows its start and end with "..." for the middle; hovering shows it in full. The full text stays in the description, and a capsule whose number is being edited is always shown whole.
 

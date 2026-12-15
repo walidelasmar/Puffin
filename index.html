@@ -111,7 +111,7 @@
   .sig-grid { display:grid; grid-template-columns:repeat(3, 16px); gap:5px 8px; color:var(--unlit); }
   .sig-grid svg { width:16px; height:16px; display:block; }
   .sig-grid .on-Home { color:var(--home); } .sig-grid .on-Account { color:var(--account); } .sig-grid .on-Dependency { color:var(--dependency); }
-  .sig-grid .on-Value { color:var(--value); } .sig-grid .on-Money { color:var(--money); } .sig-grid .on-Timing { color:var(--timing); }
+  .sig-grid .on-Value { color:var(--value); } .sig-grid .on-Value.money { color:var(--money); } .sig-grid .on-Timing { color:var(--timing); }
 
   /* Trend Builder: a sheet from the right (Cuckoo: max 42rem, 24px padding, dark overlay) */
   .scrim { position:fixed; inset:0; background:rgb(0 0 0 / .8); z-index:2; opacity:0; transition:opacity .3s ease; }
@@ -140,7 +140,7 @@
   /* Text box (Cuckoo input: 1px input border, 6px corners, indigo focus ring) */
   .editor-box { position:relative; }
   #editor { min-height:170px; padding:10px 12px 52px; border:1px solid var(--input); border-radius:var(--radius-md); background:var(--card); color:var(--foreground);
-    font-size:16px; line-height:1.9; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
+    font-size:11pt; line-height:1.9; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
   #editor:focus { outline:none; box-shadow:var(--focus); }
   #editor:empty::before { content:attr(data-placeholder); color:var(--muted-foreground); pointer-events:none; white-space:pre-line; font-variant-ligatures:none; font-feature-settings:"calt" 0, "liga" 0; }   /* pre-line: the blank line before the tips; no ligatures, so "->" shows as typed */
   .cap { color:#fff; border-radius:999px; padding:2px 8px; margin:0 1px; cursor:pointer; font-weight:600; white-space:nowrap;   /* short enough now (40 max): never split */
@@ -209,7 +209,10 @@
   #indInter.on { color:var(--home); }
   #indDependency.on { color:var(--dependency); }
   #indValue.on { color:var(--value); }
-  #indMoney.on { color:var(--money); }
+  /* A financial value: Value turns the money green and its pictogram shows "$" */
+  #indValue.on.money { color:var(--money); }
+  .dollar { display:none; }
+  #indValue.money .dollar, .sig-grid .money .dollar { display:inline; }
   #indTiming.on { color:var(--timing); }
 
   .notice { margin:12px 2px 0; font-size:14px; color:var(--muted-foreground); }
@@ -384,8 +387,7 @@
     <div class="ind" id="indAccount"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.2 10H20a2 2 0 0 1 1.9 2.5l-1.5 6a2 2 0 0 1-1.9 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H18a2 2 0 0 1 2 2v2"/></svg><span>Account</span></div>
     <div class="ind" id="indInter"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/><circle cx="20.5" cy="12" r="2.2" fill="currentColor"/><path d="M6.5 12h9.5M13 8.8l3.2 3.2-3.2 3.2"/></svg><span>Inter-division</span></div>
     <div class="ind" id="indDependency"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.5h18"/><path d="M12 3.5V21"/><path d="M12 7.5c-.6 3.2-3.4 4.6-6 7"/><path d="M12 7.5c.6 3.2 3.4 4.6 6 7"/><path d="M8.4 12 7.5 18.5"/><path d="M15.6 12l.9 6.5"/></svg><span>Dependency</span></div>
-    <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/></svg><span>Value</span></div>
-    <div class="ind" id="indMoney"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v19"/><path d="M16.5 6.5c-.8-1.3-2.5-2-4.5-2-2.6 0-4.5 1.4-4.5 3.4 0 4.6 9.5 2.6 9.5 7.6 0 2-2 3.5-5 3.5-2.3 0-4.1-.9-5-2.4"/></svg><span>Money</span></div>
+    <div class="ind" id="indValue"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M7 10.5h10l2.6 9.5H4.4z"/><text class="dollar" x="12" y="18.4" text-anchor="middle" font-size="8" font-weight="700" fill="currentColor" stroke="none">$</text></svg><span>Value</span></div>
     <div class="ind" id="indTiming"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Timing</span></div>
   </div>
   <div id="notice" class="notice" hidden></div>
@@ -558,7 +560,7 @@
     // Money: a financial trend, i.e. an amount in a currency (or Claude read the unit as one)
     const r = results.get(text);
     const money = live.some((c) => c.money) || !!(r && r.movements && r.movements.some((m) => /^[A-Z]{3}$/.test(m.definition?.unit || '')));
-    $('indMoney').classList.toggle('on', money);
+    $('indValue').classList.toggle('money', money);
     financial = money;
     showPay(money);
     $('result').classList.toggle('money', money);
@@ -1463,7 +1465,7 @@
   // The pictograms are the ones under the Trend Builder's text box; Category has a closed folder (Account an open one).
   const ICON = (id) => $(`ind${id}`).querySelector('svg').outerHTML;
   const ICONS = {
-    Home: ICON('Home'), Account: ICON('Account'), Dependency: ICON('Dependency'), Value: ICON('Value'), Money: ICON('Money'), Timing: ICON('Timing'),
+    Home: ICON('Home'), Account: ICON('Account'), Dependency: ICON('Dependency'), Value: ICON('Value'), Timing: ICON('Timing'),
     Category: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
   };
   document.querySelectorAll('#trendTable .hd').forEach((h) => h.insertAdjacentHTML('afterbegin', ICONS[h.dataset.icon]));
@@ -1506,12 +1508,12 @@
       const desc = el('td', 'desc'); desc.append(el('span', null, t.description || ''));
       const sig = el('td', 'sig');
       const grid = el('div', 'sig-grid');
-      const lit = Object.entries(info.lit).filter(([, on]) => on).map(([n]) => n === 'Home' ? 'Division' : n);
+      const lit = Object.entries(info.lit).filter(([, on]) => on).map(([n]) => n === 'Home' ? 'Division' : n === 'Money' ? 'Financial value' : n);
       grid.setAttribute('role', 'img');
       grid.setAttribute('aria-label', lit.length ? `Declares: ${lit.join(', ')}` : 'Declares nothing yet');
       grid.title = lit.length ? lit.join(', ') : 'Nothing declared yet';
-      grid.innerHTML = ['Home', 'Account', 'Dependency', 'Value', 'Money', 'Timing']
-        .map((n) => `<span class="${info.lit[n] ? `on-${n}` : ''}">${ICONS[n]}</span>`).join('');
+      grid.innerHTML = ['Home', 'Account', 'Dependency', 'Value', 'Timing']
+        .map((n) => `<span class="${info.lit[n] ? `on-${n}` : ''}${n === 'Value' && info.lit.Money ? ' money' : ''}">${ICONS[n]}</span>`).join('');
       sig.append(grid);
       const act = el('td', 'act');
       act.innerHTML = `<button type="button" class="mini copy" data-action="duplicate-trend" data-tip="Duplicate" aria-label="Duplicate ${escAttr(t.name || 'Untitled trend')}">${ICON_COPY}</button>`
